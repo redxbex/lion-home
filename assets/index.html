@@ -3717,7 +3717,7 @@ const lsLang = () => ({ en:'English', fr:'Français' })[A.getPref('aiLang')] || 
 // Ask Lion's model (pref aiMode): Fast = Gemini Flash, Smart = Gemini Pro first, Flash when Pro is busy or over its free limit
 const lsAiModeSub = () => { const last = A.getPref('aiLast') || '', smart = A.getPref('aiMode') === 'smart';
   const was = last ? '  ·  Last answer: ' + cgModelName(last) : '';
-  return (smart ? 'Better picks, a few seconds slower: Gemini Pro when your key allows it, otherwise Flash thinking harder' : 'Gemini Flash: quick answers. Smart thinks harder for better picks') + was; };
+  return (smart ? 'Gemini Pro when your key allows it (better picks, slower), otherwise Flash' : 'Gemini Flash: quick answers. Smart uses Gemini Pro when your key allows it') + was; };
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
@@ -4417,7 +4417,9 @@ Sources:
 
 How to work:
 - In your first turn call note_request with the conditions you understood (mood, length, language, kind), together with your first searches. Make several calls in one turn when they don't depend on each other.
-- Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns. Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
+- Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
+- For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
+- Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
 - The catalogue doesn't record the spoken language: judge it from your knowledge of the title and its country.
 - Hard limits (like "under 90 minutes") must really hold for every pick, alternatives included; a pick that breaks one needs it said in note. If nothing fits every condition, show the closest titles and say so plainly in note, e.g. "Nothing dark in Arabic under 90 min, these are the closest".
 - When it fits, prefer what is in my_titles (e.g. "continue my show"). Don't pick a film they have already finished.
@@ -4442,6 +4444,9 @@ const CG_TOOLS = [
       language:{ type:'string', description:'e.g. Arabic' }, kind:{ type:'string', enum:['film', 'series', 'any', 'video'] }, other:{ type:'string', description:'any other condition, short' } } } },
   { name:'search_catalog', description:"Search Nuvio's catalogue for several titles at once (up to 8). For each title: up to 5 matches with IMDb id, name, year, and for the best match its runtime, genres and country.",
     parameters:{ type:'object', properties:{ titles:{ type:'array', items:{ type:'string' }, description:'titles to look for' }, type:{ type:'string', enum:['movie', 'series'] } }, required:['titles', 'type'] } },
+  { name:'discover', description:"Real lists from IMDb data: the most popular titles of a year (optionally one genre), or of a genre across all years. Each with IMDb id, name, year, IMDb rating, genres and popularity rank (1 = most watched). Use it for 'best', 'top', 'popular', 'new', 'recent' or a year, and whenever you are unsure what is good lately: your own memory of recent releases is weak.",
+    parameters:{ type:'object', properties:{ type:{ type:'string', enum:['movie', 'series'] }, year:{ type:'integer', description:'e.g. 2025; leave out for all years' },
+      genre:{ type:'string', enum:['Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'] } }, required:['type'] } },
   { name:'get_details', description:'Full facts about up to 6 titles at once: runtime, genres, country, director, cast, rating, plot, seasons.',
     parameters:{ type:'object', properties:{ ids:{ type:'array', items:{ type:'string' }, description:'IMDb ids, tt…' }, type:{ type:'string', enum:['movie', 'series'] } }, required:['ids', 'type'] } },
   { name:'my_titles', description:"The viewer's Continue watching (with season, episode and progress) and My List.", parameters:{ type:'object', properties:{} } },
@@ -4461,6 +4466,15 @@ const CG_TOOLS = [
 ];
 
 // ---- tools
+// Cinemeta's ready-made lists (popularity order): 'top' by genre, 'year' by year; kept 6 hours
+const cgLists = {};
+async function cgList(t, cat, genre, skip){
+  const u = `https://cinemeta-catalogs.strem.io/top/catalog/${t}/${cat}/${genre ? 'genre=' + encodeURIComponent(genre) + (skip ? '&' : '') : ''}${skip ? 'skip=' + skip : ''}.json`.replace(/\/\.json$/, '.json');
+  const c = cgLists[u]; if (c && Date.now() - c.at < 6 * 36e5) return c.ms;
+  const j = await getJSON(u, 10000).catch(() => null);
+  const ms = (j && j.metas) || []; if (ms.length) cgLists[u] = { at:Date.now(), ms };
+  return ms;
+}
 function cgStep(id, label, now, count, unit){
   let s = cg.steps.find(x => x.id === id);
   if (!s) { s = { id, label, n:0, unit }; cg.steps.push(s); }
@@ -4483,11 +4497,24 @@ async function cgTool(name, a){
         const ms = (j.metas || []).filter(m => /^tt\d+/.test(m.id || '')).slice(0, 5).map(m => ({ id:m.id, name:m.name, year:m.releaseInfo || m.year || '' }));
         n += ms.length;
         const best = ms[0] && await cinemeta(t, ms[0].id);       // the facts of the likely match come along, saving a step
-        if (best) Object.assign(ms[0], { runtime:best.runtime || 'unknown', genres:best.genres || best.genre || [], country:best.country || '' });
+        if (best) Object.assign(ms[0], { runtime:best.runtime || 'unknown', genres:best.genres || best.genre || [], country:best.country || '', imdbRating:best.imdbRating || 'none' });
         return { title:q, matches:ms };
       }));
       cgStep('cat', 'Searched Nuvio’s catalogue', false, n, 'titles');
       return { type:t, results:out };
+    }
+    if (name === 'discover') {
+      cgStep('disc', 'Looking at what’s popular and well rated', true);
+      const t = a.type === 'series' ? 'series' : 'movie', y = +a.year || 0, g = String(a.genre || '');
+      const pages = await Promise.all([0, 50, 100, 150, 200, 250].map(k => cgList(t, y ? 'year' : 'top', y ? String(y) : g, k)));
+      const seen = new Set(), all = [];
+      pages.forEach((ms, pi) => ms.forEach((m, i) => { if (!/^tt\d+/.test(m.id || '') || seen.has(m.id)) return; seen.add(m.id);
+        all.push({ id:m.id, name:m.name, year:String(m.releaseInfo || m.year || ''), imdbRating:+m.imdbRating || 0, genres:m.genres || m.genre || [], rank:pi * 50 + i + 1 }); }));
+      const fit = all.filter(m => m.imdbRating && (!y || m.year.startsWith(String(y))) && (!g || m.genres.includes(g)));
+      // well rated first; among equals the more popular one (more votes, less likely an obscure 8.0)
+      fit.sort((x, z) => (z.imdbRating - x.imdbRating) || (x.rank - z.rank));
+      cgStep('disc', 'Checked what’s popular and well rated', false, fit.length, 'titles');
+      return { type:t, year:y || 'all', genre:g || 'all', count:fit.length, titles:fit.slice(0, 30) };
     }
     if (name === 'get_details') {
       cgStep('chk', 'Checking runtimes and languages', true);
@@ -4594,8 +4621,7 @@ const cgModelName = m => String(m || '').replace(/^gemini-/, 'Gemini ').replace(
 function cgModelNote(){
   if (A.getPref('aiMode') !== 'smart' || !cg.model) return;
   const why = { limit:'Pro is over your key’s free limit', none:'your key has no Gemini Pro', busy:'Pro was busy' }[cg.pro];
-  const deep = !/-pro/.test(cg.model) && !/lite/.test(cg.model);   // Flash in Smart mode thinks harder
-  toast('Answered by ' + cgModelName(cg.model) + (deep ? ', thinking harder' : '') + (why ? '  ·  ' + why : ''), 5000);
+  toast('Answered by ' + cgModelName(cg.model) + (why ? '  ·  ' + why : ''), 5000);
 }
 // ---- the loop: Gemini calls tools until it shows something
 async function cgRun(q){

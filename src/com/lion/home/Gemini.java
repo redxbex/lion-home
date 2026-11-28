@@ -124,7 +124,7 @@ final class Gemini {
         java.util.List<String> out = new java.util.ArrayList<>();
         String good = p.getString("aiModel", "");
         // Smart: the Pro models first (newest stable, then previews); Flash stays behind them as the fallback
-        if (smart(c)) for (String m : p.getString("aiPro", "").split(",")) if (!m.isEmpty()) out.add(m);
+        if (smart(c)) for (String m : p.getString("aiPro", "").split(",")) if (!m.isEmpty() && !m.contains("customtools")) out.add(m);
         // the last model that answered goes first, unless it's a Lite one (fast but weak: only when the others are busy)
         String dead = "," + p.getString("aiDead", "") + ",";
         if (!good.isEmpty() && !good.contains("lite") && !out.contains(good) && ("," + list + ",").contains("," + good + ",")) out.add(good);
@@ -153,7 +153,7 @@ final class Gemini {
             for (int i = 0; i < ms.size(); i++) {   // refusals (429/404) take ~0.2 s, so the time budget below is the real limit
                 if (i > 0 && System.currentTimeMillis() - start > 40_000) break;   // the viewer is waiting: stop after ~40 s
                 m = ms.get(i);
-                final boolean deep = smart(c) && !isPro(m) && !m.contains("lite");   // Smart without Pro: Flash thinks hard instead
+                final boolean deep = false;   // tried in 1.52.0: Flash on "high" took 23-30 s a step (a question > 1 min); better data helps more
                 long t0 = System.currentTimeMillis();
                 r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m, deep), isPro(m) || deep ? 30000 : 15000);   // Pro and deep Flash think longer
                 if ((Integer) r[0] == 400 && String.valueOf(r[1]).toLowerCase().contains("think"))      // this model doesn't take the thinking setting
