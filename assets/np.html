@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+<title>Now Playing</title>
+<style>
+  @font-face { font-family:Sora; src:url(fonts/Sora.ttf); font-weight:100 800; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#08080a; overflow:hidden; }
+  body { color:#f4f1ea; font-family:Sora,sans-serif; --a:156,194,180; --e:cubic-bezier(.2,.8,.2,1); }
+  #tv { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; }
+  .abs { position:absolute; }
+  .glow { inset:0; background:radial-gradient(1000px 760px at 30% 50%, rgba(var(--a),.24), transparent 70%); transition:background 1.2s; }
+  .giant { left:0; right:0; top:120px; text-align:center; font-weight:800; letter-spacing:4px; line-height:.85; white-space:nowrap;
+    color:transparent; -webkit-text-stroke:2px rgba(242,238,232,.2); transition:opacity .6s; }
+  .brand { left:110px; top:70px; display:flex; align-items:center; gap:14px; font-size:15px; letter-spacing:4px; }
+  .brand span { color:rgba(244,241,234,.6); }
+  .clock { right:110px; top:62px; text-align:right; font-size:44px; font-weight:300; letter-spacing:-1px; font-variant-numeric:tabular-nums; }
+  .clock small { display:block; font-size:12px; letter-spacing:4px; text-transform:uppercase; color:rgba(244,241,234,.45); margin-top:6px; }
+  .art { left:250px; top:240px; width:600px; height:600px; border-radius:22px; transform:rotate(-2deg); overflow:hidden;
+    background:linear-gradient(160deg, rgba(var(--a),.55), transparent), #141417; box-shadow:0 60px 140px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.1); }
+  .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity .8s; }
+  .art .nn { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:160px; color:rgba(255,255,255,.25); }
+  .col { left:1000px; top:250px; width:800px; }
+  .k { font-size:14px; letter-spacing:5px; text-transform:uppercase; color:rgba(244,241,234,.6); white-space:nowrap; display:flex; align-items:center; gap:12px; }
+  .k i { width:9px; height:9px; border-radius:50%; background:rgb(var(--a)); box-shadow:0 0 12px rgb(var(--a)); transition:opacity .4s; }
+  .paused .k i { opacity:.25; box-shadow:none; }
+  .t { font-weight:800; letter-spacing:-2.5px; margin-top:22px; line-height:1.02; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ar { font-size:28px; color:rgba(244,241,234,.7); margin-top:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ar span { color:rgba(244,241,234,.45); }
+  .ly { margin-top:44px; height:290px; overflow:hidden; -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 70%,transparent); }
+  .ly .in { transition:transform .7s var(--e); }
+  .ly p { margin:0; font-size:30px; line-height:52px; font-weight:700; color:rgba(244,241,234,.26); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color .5s; }
+  .ly p.on { color:#fff; }
+  .ly p.gap { color:rgba(244,241,234,.2); letter-spacing:8px; }
+  .prog { left:1000px; top:870px; width:800px; }
+  .bar { height:4px; border-radius:2px; background:rgba(255,255,255,.14); overflow:hidden; }
+  .bar b { display:block; height:100%; width:0; background:#f4f1ea; border-radius:2px; }
+  .times { display:flex; justify-content:space-between; font-size:15px; color:rgba(244,241,234,.5); margin-top:12px; font-variant-numeric:tabular-nums; }
+  .hint { left:1000px; top:960px; font-size:12px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:rgba(244,241,234,.32); white-space:nowrap; }
+  .hint b { color:rgba(244,241,234,.7); }
+  .pz { left:250px; top:240px; width:600px; height:600px; display:flex; align-items:center; justify-content:center; transform:rotate(-2deg); pointer-events:none;
+    opacity:0; transition:opacity .4s; }
+  .pz div { width:120px; height:120px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; gap:16px; }
+  .pz i { width:14px; height:48px; border-radius:3px; background:#fff; }
+  .paused .pz { opacity:1; }
+  /* N3 "Record sleeve" (Cover style only): square sleeve on the left, the record sliding out of it and turning,
+     its centre label printed with the cover; song and the current/next lyric on the right */
+  .vinyl, .sl-ly, .al { display:none; }
+  .sleeve .giant, .sleeve .ly, .sleeve .ar span { display:none; }
+  .sleeve .glow { background:radial-gradient(900px 700px at 30% 50%, rgba(var(--a),.14), transparent 70%); }
+  .sleeve .vinyl { display:block; left:470px; top:250px; width:580px; height:580px; border-radius:50%; box-shadow:0 40px 100px rgba(0,0,0,.7);
+    animation:np-in 1.1s var(--e) both; }
+  @keyframes np-in { from { transform:translateX(-260px); } to { transform:none; } }
+  .vinyl .disc { position:absolute; inset:0; border-radius:50%; animation:spin 6s linear infinite;
+    background:repeating-radial-gradient(circle, rgba(255,255,255,.045) 0 1px, transparent 1px 6px), radial-gradient(circle, #0b0b0d 0 21.3%, #0b0b0d 21.3% 23%, #141417 23% 100%); }
+  .paused .vinyl .disc { animation-play-state:paused; }
+  .vinyl .lab { position:absolute; left:50%; top:50%; width:42%; height:42%; margin:-21% 0 0 -21%; border-radius:50%; background:rgb(var(--a)) center/cover;
+    box-shadow:0 0 0 5px #0b0b0d; }
+  .vinyl .lab::after { content:''; position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#08080a;
+    box-shadow:0 0 0 2px rgba(255,255,255,.12); }
+  .vinyl .shine { position:absolute; inset:0; border-radius:50%; background:linear-gradient(120deg, transparent 40%, rgba(255,255,255,.08) 50%, transparent 60%); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .sleeve .art { left:150px; top:240px; border-radius:6px; transform:none; box-shadow:30px 40px 90px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08); }
+  .sleeve .pz { left:150px; top:240px; transform:none; }
+  .sleeve .col { left:1180px; top:300px; width:640px; }
+  .sleeve .ar { font-size:26px; margin-top:14px; }
+  .sleeve .al { display:block; font-size:16px; letter-spacing:3px; text-transform:uppercase; color:rgba(244,241,234,.4); margin-top:10px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sleeve .sl-ly { display:block; margin-top:70px; }
+  .sl-ly div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .35s; }
+  #sl0 { font-size:30px; font-weight:600; color:#fff; min-height:44px; }
+  #sl1 { margin-top:10px; font-size:22px; color:rgba(244,241,234,.35); min-height:30px; }
+  .sl-ly.sw div { opacity:0; }
+  .sleeve .prog { left:1180px; top:820px; width:640px; }
+  .sleeve .hint { left:1180px; top:930px; }
+  .wait .k i { animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.2; } }
+  .wait .vinyl .disc { animation-play-state:paused; }
+  .fade { animation:fin .8s var(--e) both; }
+  @keyframes fin { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+</style>
+</head>
+<body>
+<div id="tv">
+  <div class="abs glow"></div>
+  <div class="abs giant"><span id="giant"></span></div>
+  <div class="abs brand"><b>LION</b><span>MUSIC</span></div>
+  <div class="abs clock" id="clock"></div>
+  <div class="abs vinyl"><div class="disc"></div><div class="lab" id="lab"></div><div class="shine"></div></div>
+  <div class="abs art" id="art"><div class="nn">♪</div></div>
+  <div class="abs pz"><div><i></i><i></i></div></div>
+  <div class="abs col" id="col">
+    <div class="k"><i></i><span id="via"></span></div>
+    <div class="t" id="t"></div>
+    <div class="ar" id="ar"></div>
+    <div class="al" id="al"></div>
+    <div class="ly" id="ly"><div class="in" id="lyin"></div></div>
+    <div class="sl-ly" id="sly"><div id="sl0"></div><div id="sl1"></div></div>
+  </div>
+  <div class="abs prog"><div class="bar"><b id="bar"></b></div><div class="times"><span id="p0"></span><span id="p1"></span></div></div>
+  <div class="abs hint"><b>OK</b> <span id="hp">Pause</span> &nbsp;&nbsp; <b>◀ ▶</b> <span id="hs">10 s back / forward</span> &nbsp;&nbsp; <b>Back</b> Hide</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const fit = () => { const W = document.documentElement.clientWidth || innerWidth, H = document.documentElement.clientHeight || innerHeight; if (!W || !H) return;
+  $('tv').style.transform = `scale(${Math.min(W / 1920, H / 1080)})`; };
+addEventListener('resize', fit); fit();
+const VIA = { 'com.google.android.apps.mediashell':'Playing over Cast', 'com.spotify.tv.android':'Playing on Spotify' };
+let S = null, key = '', lines = [], li = -2;
+
+function clock(){ const d = new Date();
+  $('clock').innerHTML = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}<small>${d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })}</small>`; }
+clock(); setInterval(clock, 10000);
+
+const mmss = ms => { ms = Math.max(0, ms | 0); const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const pos = () => !S ? 0 : S.playing ? (S.pos || 0) + (Date.now() - (S.at || Date.now())) * (S.sp || 1) : (S.pos || 0);
+
+// the cover's colour lights the glow and the "playing" dot
+function tint(src){
+  const im = new Image();
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 24, 24);
+    const d = g.getImageData(0, 0, 24, 24).data; let best = null, bs = -1;
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx ? (mx - mn) / mx : 0, sc = sat * 2 + mx / 255;
+      if (mx > 60 && sc > bs) { bs = sc; best = [r, gg, b]; } }
+    if (best) { const m = Math.max(...best), k = m < 170 ? 170 / m : 1; document.body.style.setProperty('--a', best.map(v => Math.min(255, Math.round(v * k))).join(',')); }
+  } catch(e) {} };
+  im.src = src;
+}
+
+function fitGiant(t){
+  const g = $('giant'); g.textContent = t.toUpperCase(); let f = 250; g.style.fontSize = f + 'px';
+  while (g.offsetWidth > 1840 && f > 90) { f -= 10; g.style.fontSize = f + 'px'; }
+  g.style.opacity = g.offsetWidth > 1840 ? 0 : 1;   // very long titles: no giant word rather than a cut one
+}
+
+function parseLrc(txt){
+  const out = [];
+  String(txt || '').split('\n').forEach(l => { const ts = [...l.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)], text = l.replace(/\[[^\]]*\]/g, '').trim();
+    ts.forEach(m => out.push({ t:(+m[1] * 60 + +m[2]) * 1000, s:text })); });
+  return out.sort((a, b) => a.t - b.t);
+}
+window.npLyrics = (k, txt) => {
+  if (k !== key) return;
+  lines = parseLrc(txt); li = -2;
+  $('lyin').innerHTML = lines.map(l => `<p class="${l.s ? '' : 'gap'}">${l.s ? esc(l.s) : '· · ·'}</p>`).join('');
+  $('ly').style.display = lines.length ? '' : 'none';
+  tick();
+};
+
+// Cast just opened, the song isn't known yet: the frame with an empty sleeve, filled in when np() arrives
+window.npReset = () => { S = null; key = ''; lines = []; li = -2;
+  ['t','ar','al','via','sl0','sl1','p0','p1'].forEach(i => $(i).textContent = ''); $('lyin').innerHTML = ''; $('ly').style.display = 'none';
+  $('giant').textContent = ''; $('bar').style.width = '0'; $('lab').style.backgroundImage = '';
+  $('art').querySelectorAll('img').forEach(x => x.remove()); document.body.style.removeProperty('--a'); document.body.classList.remove('paused'); };
+window.npWait = look => { npReset(); document.body.classList.toggle('sleeve', look === 'sleeve'); document.body.classList.add('wait');
+  $('via').textContent = 'Connecting to Cast'; };
+
+window.np = json => {
+  document.body.classList.remove('wait');
+  const n = JSON.parse(json), k = n.t + '\u0001' + n.ar, fresh = k !== key;
+  S = n;
+  const sl = n.look === 'sleeve', was = document.body.classList.contains('sleeve');
+  document.body.classList.toggle('sleeve', sl);
+  document.body.classList.toggle('paused', !n.playing);
+  if (sl !== was && !fresh) { sizeTitle(n.t); li = -2; }
+  $('hp').textContent = n.playing ? 'Pause' : 'Play'; $('hs').textContent = n.skip ? 'Previous / next' : '10 s back / forward';
+  if (fresh) {
+    key = k; lines = []; li = -2; $('lyin').innerHTML = ''; $('ly').style.display = 'none';
+    $('via').textContent = VIA[n.pkg] || 'Now playing';
+    $('t').textContent = n.t; sizeTitle(n.t);
+    $('ar').innerHTML = esc(n.ar) + (n.al ? `<span> · ${esc(n.al)}</span>` : '');
+    $('al').textContent = [n.al, n.yr > 0 ? n.yr : ''].filter(Boolean).join(' · ');
+    $('sl0').textContent = ''; $('sl1').textContent = '';
+    fitGiant(n.t);
+    $('col').classList.remove('fade'); void $('col').offsetWidth; $('col').classList.add('fade');
+    const a = $('art'); a.querySelectorAll('img').forEach(x => { x.style.opacity = 0; setTimeout(() => x.remove(), 900); });
+    $('lab').style.backgroundImage = n.art ? `url("${n.art}")` : '';
+    if (n.art) { const im = new Image(); im.onload = () => { im.style.opacity = 1; }; im.style.opacity = 0; im.src = n.art; a.appendChild(im); tint(n.art); }
+    try { N.lyrics(n.t, n.ar || '', n.al || '', Math.round((n.dur || 0) / 1000)); } catch(e) {}
+  }
+  tick();
+};
+
+function sizeTitle(t){ const k = document.body.classList.contains('sleeve') ? .9 : 1;
+  $('t').style.fontSize = Math.round((t.length > 30 ? 52 : t.length > 16 ? 66 : 84) * k) + 'px'; }
+
+function tick(){
+  if (!S) return;
+  const p = pos(), d = S.dur || 0;
+  $('bar').style.width = d ? Math.min(100, p / d * 100) + '%' : '0';
+  $('p0').textContent = mmss(p); $('p1').textContent = d ? mmss(d) : '';
+  if (lines.length) {
+    let i = -1; for (let j = 0; j < lines.length; j++) { if (lines[j].t <= p + 250) i = j; else break; }
+    if (i !== li) { li = i;
+      const ps = $('lyin').children; for (let j = 0; j < ps.length; j++) ps[j].classList.toggle('on', j === i);
+      $('lyin').style.transform = `translateY(${-(Math.max(i, 0) - 1.4) * 52}px)`;
+      // sleeve: just the current line and the next, swapped with a quick fade
+      const say = j => !lines[j] ? '' : lines[j].s || '· · ·', box = $('sly');
+      box.classList.add('sw');
+      setTimeout(() => { $('sl0').textContent = i < 0 ? '· · ·' : say(i); $('sl1').textContent = say(i + 1); box.classList.remove('sw'); }, 300); }
+  }
+}
+setInterval(tick, 200);
+</script>
+</body>
+</html>

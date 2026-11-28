@@ -1,0 +1,9 @@
+# build output
+build/
+*.apk
+*.idsig
+# never published: the signing key (TVs only install updates signed with it) and API keys
+lion.keystore
+*.keystore
+*.jks
+keys.properties

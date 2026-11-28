@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hook_desc">Keeps the Lion Home phone remote working while other apps are on screen. It only notices when Google\'s Cast screen opens, so Lion\'s music screen can cover it straight away. It reads nothing on the screen.</string>
+    <string name="voice_hook_desc">Lets the remote\'s mic button open Lion Home search while Lion Home is on screen. It only reads Google\'s voice panel, and only over Lion Home.</string>
+</resources>

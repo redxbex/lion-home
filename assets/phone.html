@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<title>Lion Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0b0e; --card:#15151a; --card2:#1d1d24; --line:rgba(255,255,255,.08); --fg:#f3f3f5; --mut:#9b9ba6; --acc:#e8c26a; --red:#ff5a6a; --ok:#6ad1a0; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Sora, system-ui, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:max(20px, env(safe-area-inset-top)) 16px 60px; }
+  header { display:flex; align-items:center; gap:14px; margin:8px 0 22px; }
+  header svg { width:40px; height:40px; flex:none; }
+  .brand { font-size:12px; font-weight:700; letter-spacing:3px; color:var(--mut); }
+  h1 { margin:0; font-size:22px; letter-spacing:-.3px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; }
+  h2 { margin:0 0 4px; font-size:16px; }
+  .sub { color:var(--mut); font-size:13px; margin:0 0 14px; }
+  .seg { display:flex; background:var(--card2); border-radius:12px; padding:4px; gap:4px; }
+  .seg button { flex:1; }
+  button { font:inherit; font-weight:600; color:var(--fg); background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:11px 14px; cursor:pointer; }
+  button.pri { background:var(--acc); color:#16130a; border-color:var(--acc); }
+  button.on { background:var(--fg); color:#111; border-color:var(--fg); }
+  .seg button { border:0; background:transparent; }
+  .seg button.on { background:var(--fg); color:#111; }
+  button:disabled { opacity:.45; }
+  button.sm { padding:7px 11px; font-size:13px; border-radius:10px; }
+  .row { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .nm small { display:block; color:var(--mut); font-size:12px; }
+  .ico { width:36px; height:36px; border-radius:9px; object-fit:contain; flex:none; background:#000; }
+  .crest { width:32px; height:32px; object-fit:contain; flex:none; }
+  .num { width:22px; color:var(--acc); font-weight:700; font-size:13px; text-align:center; flex:none; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:10px; margin-top:12px; }
+  .tile { background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center; font-size:11px; font-weight:500; color:var(--mut); cursor:pointer; }
+  .tile img { width:44px; height:44px; border-radius:10px; display:block; margin:0 auto 6px; }
+  .tile span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  input, textarea { width:100%; font:inherit; color:var(--fg); background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:12px 14px; outline:none; }
+  input:focus, textarea:focus { border-color:var(--acc); }
+  textarea { resize:none; font-size:17px; line-height:1.5; unicode-bidi:plaintext; }
+  #aiLang { width:auto; }
+  select { width:100%; font:inherit; color:var(--fg); background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .hint { color:var(--mut); font-size:12px; margin-top:8px; }
+  .mt { margin-top:12px; } .flex { display:flex; gap:8px; flex-wrap:wrap; }
+  .badge { font-size:11px; font-weight:700; letter-spacing:1px; padding:3px 8px; border-radius:20px; background:var(--card2); color:var(--mut); }
+  .badge.new { background:var(--acc); color:#16130a; }
+  .empty { color:var(--mut); font-size:13px; padding:6px 0; }
+  #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%, 20px); opacity:0; transition:.25s; background:#fff; color:#111;
+    padding:11px 18px; border-radius:24px; font-weight:600; font-size:14px; max-width:calc(100% - 32px); text-align:center; pointer-events:none; }
+  #toast.show { opacity:1; transform:translate(-50%, 0); }
+  details summary { cursor:pointer; font-weight:600; color:var(--acc); list-style:none; padding:6px 0; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary::before { content:'+ '; } details[open] summary::before { content:'– '; }
+  #login { display:none; } #app { display:none; }
+  .sw { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  /* remote */
+  .pad { position:relative; width:250px; height:250px; margin:18px auto 6px; border-radius:50%; background:var(--card2); border:1px solid var(--line); }
+  .pad button { position:absolute; border:0; background:transparent; color:var(--mut); font-size:20px; padding:0; border-radius:14px; touch-action:manipulation; }
+  .pad .u { left:85px; top:6px; width:80px; height:70px; } .pad .d { left:85px; bottom:6px; width:80px; height:70px; }
+  .pad .l { left:6px; top:85px; width:70px; height:80px; } .pad .r { right:6px; top:85px; width:70px; height:80px; }
+  .pad .o { left:80px; top:80px; width:90px; height:90px; border-radius:50%; background:var(--card); border:1px solid var(--line); color:var(--fg); font-size:15px; font-weight:700; }
+  .pad button.hit, .rk button.hit { background:var(--acc); color:#16130a; }
+  .rk { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
+  .rk button { padding:13px 6px; letter-spacing:-1px; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .ty { display:flex; gap:8px; margin-top:14px; } .ty input { flex:1; min-width:0; } .ty button { flex:none; touch-action:manipulation; }
+  .pst { width:40px; height:60px; border-radius:7px; object-fit:cover; flex:none; background:var(--card2); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1d1d24" stroke="#e8c26a" stroke-width="1.5"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#e8c26a" font-family="Sora,sans-serif">LH</text></svg>
+    <div><div class="brand">LION HOME</div><h1 id="tvName">Your TV</h1></div>
+  </header>
+
+  <section id="login" class="card">
+    <h2>Enter the code from your TV</h2>
+    <p class="sub">On the TV: MENU → Set up from your phone. The code is under the QR code.</p>
+    <input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. k7mq2xpa">
+    <button class="pri mt" id="go" style="width:100%">Connect</button>
+  </section>
+
+  <div id="app">
+    <section class="card" id="askCard">
+      <div class="sw"><h2>Ask Lion</h2><span class="badge">Darija · English · Français</span></div>
+      <p class="sub">Tap the box, then the <b>mic on your keyboard</b>, and say what you'd like to watch. The answer shows on the TV.</p>
+      <form id="af"><textarea id="aq" dir="auto" rows="2" enterkeyhint="send" placeholder="بغيت شي فيلم ديال الضحك…"></textarea>
+        <button class="pri mt" type="submit" style="width:100%">Ask</button></form>
+      <p class="hint">For Darija: Gboard → Settings → Voice typing → Languages → add “العربية (المغرب)”, then hold the space bar or 🌐 to switch.</p>
+    </section>
+
+    <section class="card">
+      <div class="sw"><h2>Remote</h2><span class="badge">Works in every app</span></div>
+      <div class="pad">
+        <button class="u" data-k="up" aria-label="Up">▲</button><button class="l" data-k="left" aria-label="Left">◀</button>
+        <button class="o" data-k="ok">OK</button>
+        <button class="r" data-k="right" aria-label="Right">▶</button><button class="d" data-k="down" aria-label="Down">▼</button>
+      </div>
+      <div class="rk"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
+      <div class="rk"><button data-k="voldown">Vol −</button><button data-k="mute">Mute</button><button data-k="volup">Vol +</button></div>
+      <div class="rk"><button data-k="rew" aria-label="Rewind">◀◀</button><button data-k="play" aria-label="Play or pause">▶ ❚❚</button><button data-k="ff" aria-label="Fast forward">▶▶</button></div>
+      <div class="ty"><input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Type on the TV…">
+        <button data-k="del" aria-label="Delete">⌫</button><button data-k="enter">Enter</button></div>
+      <p class="hint">Select a text box on the TV first; letters appear there as you type. English letters, numbers and symbols only.</p>
+    </section>
+
+    <section class="card">
+      <h2>Search on the TV</h2>
+      <p class="sub">Films, series, YouTube, apps and teams. Results open on the TV.</p>
+      <form id="sf" class="flex" style="flex-wrap:nowrap"><input id="sq" enterkeyhint="search" autocomplete="off" placeholder="e.g. The Gentlemen"><button class="pri" type="submit">Search</button></form>
+    </section>
+
+    <section class="card">
+      <h2>AI concierge</h2>
+      <p class="sub" id="aiSub">Ask for something to watch with the remote's mic.</p>
+      <input id="aiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Gemini API key">
+      <div class="flex mt"><button class="sm pri" id="aiSave">Save key</button><button class="sm" id="aiDel">Remove key</button></div>
+      <div class="sw mt"><span>Answers in</span><select id="aiLang"><option value="">Darija (الدارجة)</option><option value="en">English</option><option value="fr">Français</option></select></div>
+    </section>
+
+    <section class="card">
+      <h2>My List</h2>
+      <p class="sub">Films and series to watch later. They show on both TVs under ★ My List and leave by themselves once watched in Nuvio.</p>
+      <div id="ml"><div class="empty">Loading…</div></div>
+      <input id="mq" class="mt" placeholder="Add a film or series, e.g. Severance" autocomplete="off" enterkeyhint="search">
+      <div id="mres"></div>
+    </section>
+
+    <section class="card">
+      <h2>Dock apps</h2>
+      <p class="sub">Up to 8, in this order.</p>
+      <div id="dock"></div>
+      <details class="mt" id="addBox"><summary id="addSum">Add an app</summary><div class="grid" id="more"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Style</h2>
+      <p class="sub">How the home screen looks.</p>
+      <div class="seg" data-k="style"><button data-v="cover">Cover</button><button data-v="flow">Coverflow</button><button data-v="slant">Slant</button><button data-v="catalogue">Catalogue</button></div>
+      <p class="sub mt">Catalogue colours</p>
+      <div class="seg" data-k="ctDark"><button data-v="">Light</button><button data-v="1">Dark</button></div>
+      <p class="sub mt">TOD tab on Coverflow</p>
+      <div class="seg" data-k="todLook"><button data-v="">Floodlights</button><button data-v="clash">Club clash</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Favourite teams</h2>
+      <p class="sub">Their matches come first, with alerts over any app at kick-off, for goals and at full time.</p>
+      <div id="favs"></div>
+      <input id="tq" class="mt" placeholder="Search a team, e.g. Raja, Barcelona, Morocco" autocomplete="off">
+      <div id="tres"></div>
+      <button class="sm mt" id="tonline" style="display:none"></button>
+    </section>
+
+    <section class="card">
+      <h2>Prayer times</h2>
+      <p class="sub" id="prSub">An alert on the TV at each prayer time.</p>
+      <div class="seg" data-k="prayOn"><button data-v="">Alerts on</button><button data-v="off">Off</button></div>
+      <select id="prCity" class="mt"></select>
+      <div id="prDay" class="mt"></div>
+    </section>
+
+    <section class="card">
+      <h2>Live score</h2>
+      <p class="sub">Where your teams' score shows on Coverflow during a match. Cover always shows a scoreboard beside the logo.</p>
+      <div class="seg" data-k="tickPos"><button data-v="">Beside the logo</button><button data-v="corner">Bottom corner</button></div>
+    </section>
+
+    <section class="card">
+      <div class="sw"><div><h2>Match alerts</h2><p class="sub" id="alSub" style="margin:0">Cards over other apps.</p></div>
+        <div class="seg" data-k="alertsOn" style="flex:none"><button data-v="">On</button><button data-v="off">Off</button></div></div>
+      <button class="sm mt" id="test">Send a test alert to the TV</button>
+    </section>
+
+    <section class="card">
+      <h2>Football data key</h2>
+      <p class="sub" id="keySub">Highlightly key.</p>
+      <input id="hlKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Highlightly key">
+      <div class="flex mt"><button class="sm pri" id="keySave">Save key</button><button class="sm" id="keyReset">Use the built-in key</button></div>
+      <p class="sub mt" id="key2Sub">Backup key: used when the main key runs out of requests for the day.</p>
+      <input id="hlKey2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a second Highlightly key">
+      <div class="flex mt"><button class="sm pri" id="key2Save">Save backup key</button><button class="sm" id="key2Del">Remove backup key</button></div>
+    </section>
+
+    <section class="card">
+      <div class="sw"><div><h2>Other TVs</h2><p class="sub" style="margin:0">Lion Home TVs on this Wi-Fi.</p></div><button class="sm" id="scan">Search</button></div>
+      <div id="peers" class="mt"><div class="empty">Tap Search.</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Updates</h2>
+      <p class="sub" id="upSub">This TV runs Lion Home.</p>
+      <button class="sm" id="upBtn">Check for updates</button>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let KEY = location.hash.slice(1) || (() => { try { return localStorage.getItem('lionKey') || ''; } catch(e) { return ''; } })();
+let S = null, FAV = [], DOCK = [];
+const MAX_DOCK = 8, MAX_FAV = 8;
+
+function toast(t, ms){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms || 2200); }
+async function api(path, body){
+  const r = await fetch('/api/' + path, body === undefined ? { headers:{ 'x-lion-key':KEY } }
+    : { method:'POST', headers:{ 'x-lion-key':KEY, 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  if (r.status === 403) { showLogin(true); throw new Error('key'); }
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+async function set(obj, msg){ try { await api('set', obj); Object.assign(S.settings, obj); toast(msg || 'Saved on the TV'); } catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV"); } }
+
+// ---------- remote: a press is sent at once; arrows, volume and ⌫ repeat while held
+let rmChain = Promise.resolve();
+const rmSend = (path, body) => { rmChain = rmChain.then(() => api(path, body)).catch(e => { if (e.message !== 'key') toast("Couldn't reach the TV"); }); return rmChain; };
+const RM_REPEAT = new Set(['up','down','left','right','volup','voldown','del']);
+document.querySelectorAll('[data-k]').forEach(b => {
+  let t1 = 0, t2 = 0;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); b.classList.remove('hit'); };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); const k = b.dataset.k;
+    b.classList.add('hit'); if (navigator.vibrate) navigator.vibrate(8);
+    rmSend('key', { k });
+    if (k === 'enter') { $('ty').value = ''; tyLast = ''; }
+    if (RM_REPEAT.has(k)) t1 = setTimeout(() => { t2 = setInterval(() => rmSend('key', { k }), 140); }, 450);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+// typing mirrors the box: new letters are typed on the TV, removed ones deleted
+let tyLast = '', tyT = 0;
+$('ty').addEventListener('input', () => { clearTimeout(tyT); tyT = setTimeout(() => {
+  const v = $('ty').value; let p = 0;
+  while (p < v.length && p < tyLast.length && v[p] === tyLast[p]) p++;
+  for (let i = 0; i < tyLast.length - p; i++) rmSend('key', { k:'del' });
+  if (v.length > p) rmSend('text', { t:v.slice(p) }).then(() => {});
+  tyLast = v;
+}, 120); });
+$('ty').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setTimeout(() => { rmSend('key', { k:'enter' }); $('ty').value = ''; tyLast = ''; }, 150); } });
+
+function showLogin(bad){ $('app').style.display = 'none'; $('login').style.display = 'block'; if (bad) toast('That code did not work'); }
+$('go').onclick = () => { KEY = $('code').value.trim().toLowerCase(); load(); };
+$('code').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+
+async function load(){
+  if (!KEY) return showLogin(false);
+  try { S = await api('state'); } catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV. Is your phone on the same Wi-Fi?", 4000); return; }
+  try { localStorage.setItem('lionKey', KEY); } catch(e) {}
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  $('login').style.display = 'none'; $('app').style.display = 'block';
+  $('tvName').textContent = S.name;
+  DOCK = (S.settings.dock || '').split(',').filter(p => p && S.apps.some(a => a.pkg === p));
+  try { FAV = JSON.parse(S.settings.favTeams || '[]'); } catch(e) { FAV = []; }
+  renderDock(); renderFavs(); renderSegs(); renderKey(); renderAi(); renderUpdate(); renderPrayer(); loadList();
+  $('alSub').textContent = S.canOverlay ? 'Cards over other apps: kick-off, goals, full time.' : 'Allow them on the TV first: MENU → Favourite teams & alerts.';
+}
+
+// ---- dock
+const app = p => S.apps.find(a => a.pkg === p) || { pkg:p, label:p };
+function renderDock(){
+  $('dock').innerHTML = DOCK.length ? DOCK.map((p, i) => { const a = app(p); return `<div class="row"><span class="num">${i + 1}</span><img class="ico" src="${esc(a.icon || '')}" alt=""><div class="nm">${esc(a.label)}</div>
+    <button class="sm" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="sm" data-dn="${i}" ${i < DOCK.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button class="sm" data-rm="${i}" aria-label="Remove">✕</button></div>`; }).join('')
+    : '<div class="empty">No apps yet.</div>';
+  $('addSum').textContent = `Add an app (${S.apps.length - DOCK.length} more on this TV)`;
+  $('more').innerHTML = S.apps.filter(a => !DOCK.includes(a.pkg)).map(a => `<div class="tile" data-add="${esc(a.pkg)}"><img src="${esc(a.icon || '')}" alt=""><span>${esc(a.label)}</span></div>`).join('');
+}
+$('dock').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rm) { if (DOCK.length === 1) return toast('Keep at least one app'); DOCK.splice(+b.dataset.rm, 1); }
+  else if (b.dataset.up) { const i = +b.dataset.up; [DOCK[i - 1], DOCK[i]] = [DOCK[i], DOCK[i - 1]]; }
+  else if (b.dataset.dn) { const i = +b.dataset.dn; [DOCK[i + 1], DOCK[i]] = [DOCK[i], DOCK[i + 1]]; }
+  renderDock(); set({ dock:DOCK.join(',') });
+};
+$('more').onclick = e => {
+  const t = e.target.closest('[data-add]'); if (!t) return;
+  if (DOCK.length >= MAX_DOCK) return toast(`The dock holds ${MAX_DOCK} apps`);
+  DOCK.push(t.dataset.add); renderDock(); set({ dock:DOCK.join(',') }, 'Added to the dock');
+};
+
+// ---- segmented settings
+function renderSegs(){ document.querySelectorAll('.seg').forEach(g => { const v = S.settings[g.dataset.k] || (g.dataset.k === 'style' ? 'flow' : '');
+  [...g.children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); }); }
+document.querySelectorAll('.seg').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  set({ [g.dataset.k]:b.dataset.v }); S.settings[g.dataset.k] = b.dataset.v; renderSegs(); });
+
+// ---- favourite teams
+function renderFavs(){
+  $('favs').innerHTML = FAV.length ? FAV.map((t, i) => `<div class="row"><img class="crest" src="${esc(t.logo)}" alt=""><div class="nm">${esc(t.name)}</div><button class="sm" data-unfav="${i}">Unfollow</button></div>`).join('')
+    : '<div class="empty">No teams yet.</div>';
+}
+$('favs').onclick = e => { const b = e.target.closest('[data-unfav]'); if (!b) return; FAV.splice(+b.dataset.unfav, 1); renderFavs(); set({ favTeams:JSON.stringify(FAV) }, 'Unfollowed'); };
+let TR = [];
+function renderResults(list, note){
+  TR = list;
+  $('tres').innerHTML = list.map((t, i) => { const f = FAV.some(x => x.id === t.id);
+    return `<div class="row"><img class="crest" src="${esc(t.logo)}" alt=""><div class="nm">${esc(t.name)}<small>${esc(t.lg || '')}</small></div><button class="sm ${f ? '' : 'pri'}" data-fav="${i}" ${f ? 'disabled' : ''}>${f ? 'Following' : 'Follow'}</button></div>`; }).join('')
+    + (note ? `<div class="hint">${esc(note)}</div>` : '');
+}
+let tqT = null;
+$('tq').oninput = () => { clearTimeout(tqT); tqT = setTimeout(async () => {
+  const q = $('tq').value.trim();
+  if (q.length < 2) { renderResults([]); $('tonline').style.display = 'none'; return; }
+  let r = []; try { r = await api('teams?q=' + encodeURIComponent(q)); } catch(e) {}
+  renderResults(r, r.length ? '' : 'Not in the leagues Lion Home follows.');
+  const left = S.hlRem >= 0 ? ` (uses 1 of today's ${S.hlRem} requests)` : ' (uses 1 request)';
+  $('tonline').textContent = 'Search all teams online' + left; $('tonline').style.display = 'inline-block';
+}, 250); };
+$('tonline').onclick = async () => {
+  const q = $('tq').value.trim(); if (q.length < 2) return;
+  $('tonline').disabled = true;
+  let r = []; try { r = await api('teams?online=1&q=' + encodeURIComponent(q)); if (S.hlRem > 0) S.hlRem--; } catch(e) {}
+  $('tonline').disabled = false;
+  renderResults(r, r.length ? '' : 'Nothing found online. The online search needs the full name, e.g. "Raja Casablanca".');
+};
+$('tres').onclick = e => { const b = e.target.closest('[data-fav]'); if (!b) return;
+  if (FAV.length >= MAX_FAV) return toast(`Up to ${MAX_FAV} teams`);
+  const t = TR[+b.dataset.fav]; FAV.push({ id:t.id, name:t.name, logo:t.logo || '' });
+  renderFavs(); renderResults(TR); set({ favTeams:JSON.stringify(FAV) }, `Following ${t.name}`); };
+
+// ---- My List (same list as both TVs; searching uses Cinemeta, like the TV)
+const CM = 'https://v3-cinemeta.strem.io';
+let ML = {}, MR = [];
+const kind = t => t === 'series' ? 'Series' : 'Film';
+async function loadList(){ try { const o = await api('mylist'); ML = o.items || {}; } catch(e) { ML = {}; } renderList(); }
+function renderList(){
+  const l = Object.entries(ML).sort((a, b) => b[1].a - a[1].a);
+  $('ml').innerHTML = l.length ? l.map(([id, v]) => `<div class="row"><img class="pst" src="${esc(v.p)}" alt=""><div class="nm">${esc(v.n)}<small>${kind(v.t)}${v.y ? ' · ' + esc(v.y) : ''}</small></div>
+    <button class="sm" data-mlrm="${esc(id)}">Remove</button></div>`).join('') : '<div class="empty">Nothing saved yet.</div>';
+  renderFound();
+}
+function renderFound(){
+  $('mres').innerHTML = MR.map((m, i) => { const has = !!ML[m.id];
+    return `<div class="row"><img class="pst" src="${esc(m.poster)}" alt=""><div class="nm">${esc(m.name)}<small>${kind(m.type)}${m.releaseInfo ? ' · ' + esc(m.releaseInfo) : ''}</small></div>
+      <button class="sm ${has ? '' : 'pri'}" data-mladd="${i}" ${has ? 'disabled' : ''}>${has ? '★ Saved' : '+ Save'}</button></div>`; }).join('');
+}
+async function mlPost(body, msg){
+  try { const o = await api('mylist', body); ML = o.items || {}; renderList(); toast(msg); }
+  catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV"); }
+}
+$('ml').onclick = e => { const b = e.target.closest('[data-mlrm]'); if (!b) return; const v = ML[b.dataset.mlrm];
+  mlPost({ remove:b.dataset.mlrm }, `Removed ${v ? v.n : ''}`); };
+$('mres').onclick = e => { const b = e.target.closest('[data-mladd]'); if (!b) return; const m = MR[+b.dataset.mladd]; b.disabled = true;
+  const tr = (m.trailerStreams && m.trailerStreams[0] && m.trailerStreams[0].ytId) || (m.trailers && m.trailers[0] && m.trailers[0].source) || '';
+  mlPost({ add:{ id:m.id, t:m.type, n:m.name, p:m.poster || '', b:m.background || '', l:m.logo || '', y:String(m.releaseInfo || ''),
+    d:String(m.description || '').slice(0, 400), r:m.imdbRating || '', g:(m.genres || m.genre || []).slice(0, 3), tr } }, `★ ${m.name} is on My List`); };
+let mqT = null, mqSeq = 0;
+$('mq').oninput = () => { clearTimeout(mqT); mqT = setTimeout(async () => {
+  const q = $('mq').value.trim(), my = ++mqSeq;
+  if (q.length < 2) { MR = []; renderFound(); return; }
+  const [mv, se] = await Promise.all(['movie', 'series'].map(t => fetch(`${CM}/catalog/${t}/top/search=${encodeURIComponent(q)}.json`)
+    .then(r => r.json()).then(j => (j.metas || []).map(m => ({ ...m, type:t }))).catch(() => [])));
+  if (my !== mqSeq) return;
+  const all = []; for (let i = 0; i < Math.max(mv.length, se.length); i++) { if (mv[i]) all.push(mv[i]); if (se[i]) all.push(se[i]); }
+  MR = all.filter(m => m.poster && /^tt\d+$/.test(m.id || '')).slice(0, 8);
+  renderFound();
+  if (!MR.length) $('mres').innerHTML = '<div class="hint">Nothing found.</div>';
+}, 300); };
+$('mq').onkeydown = e => { if (e.key === 'Enter') $('mq').blur(); };
+
+// ---- search on the TV
+$('sf').onsubmit = async e => { e.preventDefault(); const q = $('sq').value.trim(); if (!q) return;
+  try { await api('search', { q }); toast('Look at the TV'); $('sq').blur(); } catch(err) { if (err.message !== 'key') toast("Couldn't reach the TV"); } };
+
+// ---- Ask Lion (phone keyboard voice typing understands Darija; the remote's mic doesn't)
+$('af').onsubmit = async e => { e.preventDefault(); const q = $('aq').value.trim(); if (!q) return;
+  try { await api('ask', { q }); toast('Look at the TV'); $('aq').value = ''; $('aq').blur(); } catch(err) { if (err.message !== 'key') toast("Couldn't reach the TV"); } };
+$('aq').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('af').requestSubmit(); } };
+$('aiLang').onchange = () => set({ aiLang:$('aiLang').value }, 'Answers in ' + $('aiLang').selectedOptions[0].textContent);
+
+// ---- alerts
+$('test').onclick = async () => { try { await api('testAlert', {}); toast('Look at the TV: a test alert is coming'); } catch(e) {} };
+
+// ---- prayer times (worked out on the TV)
+function renderPrayer(){
+  const P = S.prayer; if (!P || !P.today) return;
+  const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  $('prCity').innerHTML = P.cities.map(c => `<option${c === P.city ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  $('prDay').innerHTML = P.names.map((n, i) => `<div class="row"><div class="nm">${esc(n)} <span style="opacity:.55">${esc(P.ar[i])}</span></div><b>${hm(P.today[i])}</b></div>`).join('');
+  $('prSub').textContent = `Today in ${P.city}, Moroccan Ministry of Habous method. An alert at each prayer (not sunrise).`;
+}
+$('prCity').onchange = async () => { await set({ prayCity:$('prCity').value }, 'Prayer times: ' + $('prCity').value); location.reload(); };
+
+// ---- AI concierge (Gemini key: kept on the TV, sent only to Google)
+function renderAi(){
+  const k = S.settings.aiKey || '';
+  $('aiSub').textContent = k
+    ? `Key …${k.slice(-4)}${S.aiModel ? ' · ' + S.aiModel : ''}. Press the mic button on the remote and ask, e.g. “something dark and short, in Arabic” or “previously on MobLand”.`
+    : 'Press the mic button and ask for something to watch (“something dark and short, in Arabic”); Gemini finds it in Nuvio and YouTube and can recap where you stopped in a series. Get a free key at aistudio.google.com → Get API key, then paste it here. This TV only: paste it on each TV.';
+  $('aiKey').value = '';
+  $('aiDel').style.display = k ? '' : 'none';
+  $('aiLang').value = S.settings.aiLang || '';
+}
+$('aiSave').onclick = async () => {
+  const k = $('aiKey').value.trim();
+  if (k.length < 20 || /\s/.test(k)) return toast('That does not look like a key');
+  await set({ aiKey:k }, 'Checking the key with Google…');
+  try {
+    const r = await api('aiTest', {});
+    if (r.ok) { S.aiModel = r.model; toast('The key works · ' + r.model, 3500); }
+    else if (/valid|refused/i.test(r.error || '')) { await set({ aiKey:'' }, r.error); }
+    else toast((r.error || 'Could not check the key') + ' (key kept)', 4500);
+  } catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV"); }
+  renderAi();
+};
+$('aiDel').onclick = async () => { await set({ aiKey:'' }, 'Key removed'); renderAi(); };
+
+// ---- key
+function renderKey(){
+  const k = S.settings.hlKey || '';
+  const k2 = S.settings.hlKey2 || '';
+  $('keySub').textContent = (k ? `Your own key (…${k.slice(-4)}).` : 'The built-in free key.') + (S.hlRem >= 0 ? ` ${S.hlRem} of ${k2 ? 200 : 100} requests left today.` : '');
+  $('key2Sub').textContent = k2 ? `Backup key …${k2.slice(-4)}: used when the main key runs out of requests for the day.` : 'Backup key: used when the main key runs out of requests for the day.';
+  $('hlKey').value = ''; $('hlKey2').value = '';
+}
+$('keySave').onclick = async () => { const k = $('hlKey').value.trim(); if (!/^[0-9a-f-]{20,}$/i.test(k)) return toast('That does not look like a key'); await set({ hlKey:k }, 'Key saved'); renderKey(); };
+$('keyReset').onclick = async () => { await set({ hlKey:'' }, 'Using the built-in key'); renderKey(); };
+$('key2Save').onclick = async () => { const k = $('hlKey2').value.trim(); if (!/^[0-9a-f-]{20,}$/i.test(k)) return toast('That does not look like a key'); await set({ hlKey2:k }, 'Backup key saved'); renderKey(); };
+$('key2Del').onclick = async () => { await set({ hlKey2:'' }, 'Backup key removed'); renderKey(); };
+
+// ---- other TVs
+$('scan').onclick = async () => {
+  $('scan').disabled = true; $('peers').innerHTML = '<div class="empty">Searching your Wi-Fi… (a few seconds)</div>';
+  let p = []; try { p = await api('peers?fresh=1'); } catch(e) {}
+  $('scan').disabled = false;
+  $('peers').innerHTML = p.length ? p.map(t => { const cmp = t.code > S.code ? '<span class="badge new">NEWER</span>' : t.code < S.code ? '<span class="badge">OLDER</span>' : '';
+    return `<div class="row"><div class="nm">${esc(t.name)} ${cmp}<small>${esc(t.ip)} · Lion Home ${esc(t.ver)}</small></div><button class="sm" data-send="${esc(t.ip)}" data-name="${esc(t.name)}">Send my settings</button></div>`; }).join('')
+    : '<div class="empty">No other Lion Home TV found. It has to be switched on and on this Wi-Fi.</div>';
+};
+$('peers').onclick = async e => { const b = e.target.closest('[data-send]'); if (!b) return;
+  b.disabled = true; let r = {}; try { r = await api('send', { ip:b.dataset.send }); } catch(e) {}
+  toast(r.ok ? `Sent. On ${b.dataset.name}, press OK on "Use these settings"` : "Couldn't reach that TV", 4500); b.disabled = false; };
+
+// ---- updates
+function renderUpdate(){
+  const u = S.update;
+  $('upSub').textContent = u ? `This TV runs Lion Home ${S.ver}. Version ${u.ver} is ready (from ${u.from}).` : `This TV runs Lion Home ${S.ver}.`;
+  $('upBtn').textContent = u ? `Update to ${u.ver} now` : 'Check for updates'; $('upBtn').className = 'sm' + (u ? ' pri' : '');
+}
+$('upBtn').onclick = async () => {
+  $('upBtn').disabled = true;
+  try {
+    if (S.update) { await api('installUpdate', {}); toast('Updating: the TV home screen restarts in a few seconds', 4500); }
+    else { toast('Looking on GitHub and your other TVs…'); const r = await api('checkUpdate', {}); S.update = r.update; renderUpdate(); toast(r.update ? `Version ${r.update.ver} is ready` : 'Lion Home is up to date'); }
+  } catch(e) {}
+  $('upBtn').disabled = false;
+};
+
+load();
+</script>
+</body>
+</html>

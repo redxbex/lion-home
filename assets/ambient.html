@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lion Ambient</title>
+<style>
+  /* Lion Home ambient screen ("Poster wall"), shown by AmbientDream as the TV's screensaver.
+     Data comes from what the launcher already cached: localStorage 'hero' (Nuvio / Continue Watching),
+     'hl' (football fixtures) and the alert service's pref alertState (live scores). No requests of its own
+     except Cinemeta's top lists when there are too few posters. */
+  @font-face { font-family:Sora; src:url('fonts/Sora.ttf') format('truetype'); font-weight:100 800; }
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; }
+  #stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px; overflow:hidden; background:#000; color:#fff; font-family:Sora,sans-serif; transform-origin:center; transform:translate(-50%,-50%); }
+  /* kept cheap for TV GPUs: only the columns' transform animates; no opacity on the wall, the dimming is a plain overlay */
+  .wall { position:absolute; left:-140px; right:-140px; top:-260px; bottom:-260px; display:flex; gap:26px; transform:rotate(-8deg); }
+  .col { flex:1; display:flex; flex-direction:column; gap:26px; will-change:transform; animation:up 90s linear infinite; }
+  .col:nth-child(even) { animation-name:down; }
+  .col i { display:block; width:100%; aspect-ratio:2/3; flex:none; border-radius:14px; background:#16151a center/cover no-repeat; }
+  @keyframes up { from { transform:translateY(0); } to { transform:translateY(-50%); } }
+  @keyframes down { from { transform:translateY(-50%); } to { transform:translateY(0); } }
+  .shade { position:absolute; inset:0; background:radial-gradient(ellipse 52% 48% at 50% 50%, rgba(0,0,0,.9), rgba(0,0,0,.74) 70%, rgba(0,0,0,.66)); }
+  .mid { position:absolute; left:0; right:0; top:50%; text-align:center; transform:translate(var(--dx,0), calc(-54% + var(--dy,0px))); transition:transform 8s ease-in-out; }
+  .clock { font-size:230px; font-weight:200; letter-spacing:-8px; line-height:1; font-variant-numeric:tabular-nums; }
+  .date { font-size:26px; color:rgba(255,255,255,.7); margin-top:12px; letter-spacing:1px; }
+  .score { display:none; align-items:center; justify-content:center; gap:12px; margin-top:40px; font-size:20px; font-weight:500; color:rgba(255,255,255,.78); white-space:nowrap; }
+  .score.on { display:flex; }
+  .score b { color:#fff; font-weight:800; font-size:22px; font-variant-numeric:tabular-nums; }
+  .score img { width:30px; height:30px; object-fit:contain; }
+  .score .lb { font-size:13px; font-weight:700; letter-spacing:2px; color:#ff6b7c; }
+  .score.soon .lb { color:#e8c26a; } .score.ft .lb { color:rgba(255,255,255,.5); }
+  .score .c { color:rgba(255,255,255,.5); font-size:16px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#ff4d61; animation:p 1.2s infinite; }
+  .score.soon .dot { background:#e8c26a; } .score.ft .dot { display:none; }
+  @keyframes p { 50% { opacity:.35; } }
+  .next { font-size:18px; color:rgba(255,255,255,.55); margin-top:16px; min-height:24px; }
+  .lion { position:absolute; left:50%; top:70px; width:54px; margin-left:-27px; opacity:.6; filter:drop-shadow(0 2px 12px rgba(0,0,0,.9)); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="wall" id="wall"></div><div class="shade"></div>
+  <img class="lion" src="lion.png" alt="">
+  <div class="mid" id="mid">
+    <div class="clock" id="clock"></div><div class="date" id="date"></div>
+    <div class="score" id="score"></div>
+    <div class="next" id="next"></div>
+  </div>
+</div>
+<script>
+'use strict';
+const A = window.Amb || { getPref: () => '', log: m => console.log(m) };
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch(e) { return d; } };
+const CM = 'https://v3-cinemeta.strem.io';
+
+function fit(){ const W = document.documentElement.clientWidth || innerWidth, H = document.documentElement.clientHeight || innerHeight;
+  $('stage').style.transform = `translate(-50%,-50%) scale(${Math.min(W/1920, H/1080)})`; }
+addEventListener('resize', fit); fit();
+
+// ---------- clock (moves a little every few minutes so nothing burns in)
+function tick(){
+  const d = new Date();
+  $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('date').textContent = d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
+}
+tick(); setInterval(tick, 5000);
+setInterval(() => { const m = $('mid').style; m.setProperty('--dx', Math.round(Math.random()*80 - 40) + 'px'); m.setProperty('--dy', Math.round(Math.random()*60 - 30) + 'px'); }, 180000);
+
+// ---------- poster wall: Continue Watching + Nuvio picks first, topped up with Cinemeta's top films and series
+function posters(){
+  const seen = new Set(), out = [];
+  const add = u => { if (u && !seen.has(u)) { seen.add(u); out.push(u); } };
+  ls('hero', []).forEach(x => add(x && x.poster));
+  ls('ambTop', { p: [] }).p.forEach(add);
+  return out;
+}
+function buildWall(list){
+  const wall = $('wall'), COLS = 7, PER = 6;
+  wall.innerHTML = '';
+  if (!list.length) return;
+  for (let c = 0; c < COLS; c++) {
+    const col = document.createElement('div'); col.className = 'col';
+    const seq = []; for (let i = 0; i < PER; i++) seq.push(list[(c * 3 + i * 5) % list.length]);
+    // twice, so translateY(-50%) loops without a jump
+    col.innerHTML = [...seq, ...seq].map(u => `<i style="background-image:url('${esc(u).replace(/'/g, '%27')}')"></i>`).join('');
+    col.style.animationDuration = (80 + c * 11) + 's';
+    col.style.animationDelay = (-c * 13) + 's';
+    wall.appendChild(col);
+  }
+}
+let shown = posters();
+buildWall(shown);
+(async () => {
+  const top = ls('ambTop', { at: 0, p: [] });
+  if (shown.length >= 18 && Date.now() - top.at < 3 * 864e5) return;
+  try {
+    const got = await Promise.all(['movie', 'series'].map(t => fetch(`${CM}/catalog/${t}/top.json`).then(r => r.json())));
+    const p = []; for (let i = 0; i < 20; i++) got.forEach(g => { const m = g.metas && g.metas[i]; if (m && m.poster) p.push(m.poster); });
+    localStorage.setItem('ambTop', JSON.stringify({ at: Date.now(), p }));
+    const n = posters(); if (n.length !== shown.length) { shown = n; buildWall(shown); }
+  } catch(e) { A.log('ambient: cinemeta ' + e); }
+})();
+
+// ---------- football: same rules as the launcher's ticker (favourite teams, an hour before -> 45 min after)
+const HL_LIVE = new Set(['First half','Second half','Half time','Extra time','Break time','Penalties','In progress']);
+const HL_DONE = /^(Finished|Awarded)/, HL_OFF = /Postponed|Cancelled|Suspended|Abandoned|To be announced/;
+const HL_WOMEN = /\b(women|womens|woman|ladies|femenin\w*|f[eé]minin\w*|feminine|frauen|damen|wfc|wsl|liga f|nwsl)\b/i;
+const hlAdult = m => !!(m && m.homeTeam && m.awayTeam && m.league) && !HL_WOMEN.test(`${m.homeTeam.name} ${m.awayTeam.name} ${m.league.name}`);
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const lday = t => { const x = new Date(t); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+function football(){
+  let fav = []; try { fav = JSON.parse(A.getPref('favTeams') || '[]') || []; } catch(e) {}
+  const sc = $('score'), nx = $('next');
+  if (!fav.length) { sc.className = 'score'; nx.textContent = ''; return; }
+  const isFav = t => !!t && fav.some(f => f.id === t.id);
+  const hs = ls('hl', {}), ms = Object.values(hs.m || {}).filter(m => hlAdult(m) && (isFav(m.homeTeam) || isFav(m.awayTeam)));
+  let st = {}; try { st = JSON.parse(A.getPref('alertState') || '{}') || {}; } catch(e) {}
+  const now = Date.now(), live = [];
+  let next = null;
+  for (const m of ms) {
+    const t = Date.parse(m.date), s = st[String(m.id)] || {};
+    const ours = Math.max((hs.day || {})[m.league.id + '|' + lday(t)] || 0, (hs.sync || {})[m.league.id] || 0);
+    let desc = m.state.description, score = m.state.score && m.state.score.current, clock = m.state.clock;
+    if (s.polled && s.polled > ours) { if (s.desc) desc = s.desc; if (s.sc) score = s.sc; clock = s.clock; }
+    if (HL_OFF.test(desc)) continue;
+    let kind = null;
+    if (HL_LIVE.has(desc) || (desc === 'Not started' && now >= t && now < t + 130*6e4)) kind = 'live';
+    else if (desc === 'Not started' && t > now && t - now <= 60*6e4) kind = 'soon';
+    else if (HL_DONE.test(desc) && now - t < 195*6e4) kind = 'ft';
+    if (kind) live.push({ m, kind, desc, score, clock, t });
+    else if (desc === 'Not started' && t > now && t - now < 7 * 864e5 && (!next || t < Date.parse(next.date))) next = m;
+  }
+  live.sort((a, b) => ['live','soon','ft'].indexOf(a.kind) - ['live','soon','ft'].indexOf(b.kind) || a.t - b.t);
+  const x = live[Math.floor(now / 8000) % (live.length || 1)];
+  if (x) {
+    const m = x.m, [a, b] = String(x.score || '').split('-').map(s => s.trim());
+    const label = x.kind === 'soon' ? 'KICK-OFF' : x.kind === 'ft' ? 'FULL TIME' : x.desc === 'Half time' ? 'HALF TIME' : 'LIVE';
+    const mid = x.kind === 'soon' ? 'v' : (a !== undefined && a !== '' ? `${a} – ${b}` : '0 – 0');
+    const tail = x.kind === 'soon' ? hm(x.t) : x.kind === 'live' && x.desc !== 'Half time' && x.clock ? x.clock + "'" : '';
+    sc.className = 'score on' + (x.kind === 'soon' ? ' soon' : x.kind === 'ft' ? ' ft' : '');
+    sc.innerHTML = `<span class="dot"></span><span class="lb">${label}</span><img src="${esc(m.homeTeam.logo)}" alt=""><b>${esc(mid)}</b>`
+      + `<img src="${esc(m.awayTeam.logo)}" alt=""><span class="c">${esc(m.homeTeam.name)} v ${esc(m.awayTeam.name)}${tail ? ' · ' + esc(tail) : ''}</span>`;
+  } else sc.className = 'score';
+  if (next) {
+    const t = Date.parse(next.date), d = new Date(t), today = lday(now) === lday(t);
+    const day = today ? 'Today' : lday(now + 864e5) === lday(t) ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday:'short' });
+    nx.textContent = `Next: ${next.homeTeam.name} v ${next.awayTeam.name} · ${day} ${hm(t)}`;
+  } else nx.textContent = '';
+}
+football(); setInterval(football, 8000);
+</script>
+</body>
+</html>
