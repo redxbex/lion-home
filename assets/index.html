@@ -3716,7 +3716,7 @@ const lsPray = () => { try { return typeof A.prayerTimes === 'function' ? JSON.p
 const lsLang = () => ({ en:'English', fr:'Français' })[A.getPref('aiLang')] || 'Darija';
 // Ask Lion's model (pref aiMode): Fast = Gemini Flash, Smart = Gemini Pro first, Flash when Pro is busy or over its free limit
 const lsAiModeSub = () => { const last = A.getPref('aiLast') || '', smart = A.getPref('aiMode') === 'smart';
-  const was = last ? '  ·  Last answer: ' + last.replace(/^gemini-/, 'Gemini ').replace(/-/g, ' ') : '';
+  const was = last ? '  ·  Last answer: ' + cgModelName(last) : '';
   return (smart ? 'Gemini Pro: better picks, a few seconds slower. Uses Flash when Pro is busy' : 'Gemini Flash: quick answers. Smart uses Gemini Pro for better picks') + was; };
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
@@ -4589,6 +4589,13 @@ async function cgTool(name, a){
   } catch(e) { A.log('cg tool ' + name + ' ' + e); return { error:String(e) }; }
 }
 
+// Smart mode: say which model answered, and why it wasn't Pro (gemini-3.6-flash -> "Gemini 3.6 Flash")
+const cgModelName = m => String(m || '').replace(/^gemini-/, 'Gemini ').replace(/-preview.*$/, '').replace(/-(\w)/g, (_, x) => ' ' + x.toUpperCase());
+function cgModelNote(){
+  if (A.getPref('aiMode') !== 'smart' || !cg.model) return;
+  const why = { limit:'Pro is over your key’s free limit', none:'your key has no Gemini Pro', busy:'Pro was busy' }[cg.pro];
+  toast('Answered by ' + cgModelName(cg.model) + (why ? '  ·  ' + why : ''), 5000);
+}
 // ---- the loop: Gemini calls tools until it shows something
 async function cgRun(q){
   const my = ++cg.seq; cg.done = false; cg.t0 = Date.now();
@@ -4599,15 +4606,17 @@ async function cgRun(q){
     const r = await aiCall({ systemInstruction:{ parts:[{ text:cgSys() }] }, contents, tools:[{ functionDeclarations:CG_TOOLS }], toolConfig:{ functionCallingConfig:{ mode:'ANY' } } });
     if (my !== cg.seq || !cg.open) return;
     if (!r.ok) { cgSay(r.error); return; }
+    cg.model = r.model || ''; cg.pro = r.pro || '';
     const c = r.data.candidates && r.data.candidates[0], parts = (c && c.content && c.content.parts) || [];
     if (!parts.length) { cgSay(c && c.finishReason === 'SAFETY' ? 'Gemini wouldn’t answer that one. Try asking another way.' : 'Gemini didn’t answer. Try again.'); return; }
     contents.push({ role:'model', parts });
     const calls = parts.filter(p => p.functionCall);
-    if (!calls.length) { cgSay(parts.map(p => p.text || '').join('').trim() || 'I couldn’t work that out. Try asking another way.'); return; }
+    if (!calls.length) { cgSay(parts.map(p => p.text || '').join('').trim() || 'I couldn’t work that out. Try asking another way.'); cgModelNote(); return; }
     // look-ups first (at once), then the one that shows the answer
     const fin = new Set(['show_picks', 'show_recap', 'say']), res = new Array(calls.length);
     await Promise.all(calls.map(async (p, i) => { if (!fin.has(p.functionCall.name)) res[i] = await cgTool(p.functionCall.name, p.functionCall.args || {}); }));
     for (let i = 0; i < calls.length; i++) if (fin.has(calls[i].functionCall.name) && !cg.done) res[i] = await cgTool(calls[i].functionCall.name, calls[i].functionCall.args || {});
+    if (cg.done && my === cg.seq && cg.open) cgModelNote();
     if (my !== cg.seq || !cg.open || cg.done) return;
     contents.push({ role:'user', parts:calls.map((p, i) => ({ functionResponse:{ name:p.functionCall.name, ...(p.functionCall.id ? { id:p.functionCall.id } : {}), response:{ result:res[i] || { skipped:true } } } })) });
   }

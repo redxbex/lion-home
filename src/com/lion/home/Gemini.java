@@ -24,6 +24,8 @@ final class Gemini {
 
     /** models that were busy or slow lately: skipped until then */
     private static final java.util.Map<String, Long> busyUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    /** why Smart's last Pro try failed: "limit" (429: the key's Pro quota), "none" (404: no Pro for this key), "busy" (slow / 5xx) */
+    private static volatile String proWhy = "";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("lion", Context.MODE_PRIVATE); }
     static String key(Context c) { return prefs(c).getString("aiKey", "").trim(); }
@@ -93,7 +95,7 @@ final class Gemini {
                 else if (n.matches("gemini-[0-9.]+-flash-preview[-0-9a-z]*") && !n.contains("tts")) pre.add(n);
                 else if (n.matches("gemini-[0-9.]+-flash-lite")) lite.add(n);      // no image / tts / live variants
                 else if (n.matches("gemini-[0-9.]+-pro")) pro.add(n);
-                else if (n.matches("gemini-[0-9.]+-pro-preview[-0-9a-z]*") && !n.contains("tts") && !n.contains("image")) proPre.add(n);
+                else if (n.matches("gemini-[0-9.]+-pro-preview[-0-9a-z]*") && !n.contains("tts") && !n.contains("image") && !n.contains("customtools")) proPre.add(n);
             }
         } catch (Throwable t) { return new Object[]{null, "Unexpected answer from Google"}; }
         java.util.Comparator<String> newest = (x, y) -> Double.compare(ver(y), ver(x));
@@ -170,6 +172,7 @@ final class Gemini {
                     if (!("," + d + ",").contains("," + m + ",")) p.edit().putString("aiDead", d.isEmpty() ? m : d + "," + m).apply();
                     Log.i(TAG, "gemini " + m + " retired, not used again");
                 } else { busyUntil.put(m, System.currentTimeMillis() + (isPro(m) && code == 429 ? 30 : 10) * 60_000L); busy = true; }   // Pro's free quota: wait longer
+                if (isPro(m)) proWhy = code == 429 ? "limit" : code == 404 ? (proWhy.equals("limit") ? "limit" : "none") : "busy";
             }
             if (r == null) return out.put("ok", false).put("error", "No Gemini model available for this key");
             if ((Integer) r[0] != 200) {
@@ -177,6 +180,8 @@ final class Gemini {
                 String e = busy && (code == 404 || code == -2 || code >= 500) ? "Gemini is busy right now. Try again in a minute." : why(r);
                 return out.put("ok", false).put("error", e);
             }
+            if (isPro(m)) proWhy = "";
+            else if (smart(c)) out.put("pro", proWhy.isEmpty() ? (prefs(c).getString("aiPro", "").isEmpty() ? "none" : "busy") : proWhy);   // Smart, but Flash answered
             return out.put("ok", true).put("model", m).put("data", new JSONObject((String) r[1]));
         } catch (Throwable t) {
             try { out.put("ok", false).put("error", "Gemini: " + t.getMessage()); } catch (Throwable ignored) {}
