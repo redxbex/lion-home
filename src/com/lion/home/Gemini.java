@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
  * The AI concierge's line to Google Gemini (Generative Language API), plain HTTPS.
  * The key is pref "aiKey" (set on the phone page, shared with the other TVs); it is sent only to Google.
  * The model is picked from the key's own model list (the newest stable "flash" model) and remembered for a day.
+ * Pref "aiMode" = "smart" puts the key's Pro models first (better answers, slower, tighter free limits); a busy or
+ * refused Pro hands over to Flash, so Smart never answers worse than Fast.
  */
 final class Gemini {
     static final String TAG = "LionHome";
@@ -26,6 +28,8 @@ final class Gemini {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("lion", Context.MODE_PRIVATE); }
     static String key(Context c) { return prefs(c).getString("aiKey", "").trim(); }
     static boolean has(Context c) { return !key(c).isEmpty(); }
+    static boolean smart(Context c) { return "smart".equals(prefs(c).getString("aiMode", "")); }
+    static boolean isPro(String m) { return m.contains("-pro"); }
 
     /** {code, body} for one request; code -1 when the network failed */
     static Object[] http(String key, String method, String path, String body, int timeoutMs) {
@@ -76,7 +80,8 @@ final class Gemini {
     static Object[] models(String key) {
         Object[] r = http(key, "GET", "models?pageSize=1000", null, 20000);
         if ((Integer) r[0] != 200) return new Object[]{null, why(r)};
-        java.util.List<String> st = new java.util.ArrayList<>(), pre = new java.util.ArrayList<>(), lite = new java.util.ArrayList<>();
+        java.util.List<String> st = new java.util.ArrayList<>(), pre = new java.util.ArrayList<>(), lite = new java.util.ArrayList<>(),
+                pro = new java.util.ArrayList<>(), proPre = new java.util.ArrayList<>();
         try {
             JSONArray ms = new JSONObject((String) r[1]).optJSONArray("models");
             for (int i = 0; ms != null && i < ms.length(); i++) {
@@ -87,34 +92,42 @@ final class Gemini {
                 if (n.matches("gemini-[0-9.]+-flash")) st.add(n);
                 else if (n.matches("gemini-[0-9.]+-flash-preview[-0-9a-z]*") && !n.contains("tts")) pre.add(n);
                 else if (n.matches("gemini-[0-9.]+-flash-lite")) lite.add(n);      // no image / tts / live variants
+                else if (n.matches("gemini-[0-9.]+-pro")) pro.add(n);
+                else if (n.matches("gemini-[0-9.]+-pro-preview[-0-9a-z]*") && !n.contains("tts") && !n.contains("image")) proPre.add(n);
             }
         } catch (Throwable t) { return new Object[]{null, "Unexpected answer from Google"}; }
         java.util.Comparator<String> newest = (x, y) -> Double.compare(ver(y), ver(x));
-        st.sort(newest); pre.sort(newest); lite.sort(newest);
+        st.sort(newest); pre.sort(newest); lite.sort(newest); pro.sort(newest); proPre.sort(newest);
         java.util.List<String> all = new java.util.ArrayList<>(st); all.addAll(pre); all.addAll(lite);
-        Log.i(TAG, "gemini models for this key: " + all);
-        return all.isEmpty() ? new Object[]{null, "This key can't use a Gemini Flash model"} : new Object[]{all, null};
+        java.util.List<String> pros = new java.util.ArrayList<>(pro); pros.addAll(proPre);
+        Log.i(TAG, "gemini models for this key: " + all + " pro: " + pros);
+        return all.isEmpty() ? new Object[]{null, "This key can't use a Gemini Flash model"} : new Object[]{all, null, pros};
     }
 
     /** the order to try: the model that answered last, then the rest of the key's list (refreshed daily) */
     static java.util.List<String> order(Context c) {
         SharedPreferences p = prefs(c);
         String k = key(c), list = p.getString("aiModels", "");
-        if (list.isEmpty() || !k.equals(p.getString("aiModelKey", "")) || System.currentTimeMillis() - p.getLong("aiModelAt", 0) > 86_400_000L) {
+        if (list.isEmpty() || !k.equals(p.getString("aiModelKey", "")) || System.currentTimeMillis() - p.getLong("aiModelAt", 0) > 86_400_000L
+                || (smart(c) && !p.contains("aiPro"))) {      // lists saved before 1.51 have no Pro models yet
             Object[] r = models(k);
             if (r[0] != null) {
                 @SuppressWarnings("unchecked") java.util.List<String> l = (java.util.List<String>) r[0];
                 list = android.text.TextUtils.join(",", l);
-                p.edit().putString("aiModels", list).putString("aiModelKey", k).putLong("aiModelAt", System.currentTimeMillis()).apply();
+                @SuppressWarnings("unchecked") java.util.List<String> pl = (java.util.List<String>) r[2];
+                p.edit().putString("aiModels", list).putString("aiPro", android.text.TextUtils.join(",", pl))
+                        .putString("aiModelKey", k).putLong("aiModelAt", System.currentTimeMillis()).apply();
             }
         }
         java.util.List<String> out = new java.util.ArrayList<>();
         String good = p.getString("aiModel", "");
+        // Smart: the Pro models first (newest stable, then previews); Flash stays behind them as the fallback
+        if (smart(c)) for (String m : p.getString("aiPro", "").split(",")) if (!m.isEmpty()) out.add(m);
         // the last model that answered goes first, unless it's a Lite one (fast but weak: only when the others are busy)
-        if (!good.isEmpty() && !good.contains("lite") && ("," + list + ",").contains("," + good + ",")) out.add(good);
-        // models Google has retired for this key (404) are never tried again
         String dead = "," + p.getString("aiDead", "") + ",";
-        if (dead.contains("," + good + ",")) out.remove(good);
+        if (!good.isEmpty() && !good.contains("lite") && !out.contains(good) && ("," + list + ",").contains("," + good + ",")) out.add(good);
+        // models Google has retired for this key (404) are never tried again
+        out.removeIf(m -> dead.contains("," + m + ","));
         for (String m : list.split(",")) if (!m.isEmpty() && !out.contains(m) && !dead.contains("," + m + ",")) out.add(m);
         if (out.isEmpty()) out.add("gemini-flash-latest");   // Google's alias for the current Flash
         // the ones that were busy in the last minutes go to the back
@@ -139,20 +152,24 @@ final class Gemini {
                 if (i > 0 && System.currentTimeMillis() - start > 40_000) break;   // the viewer is waiting: stop after ~40 s
                 m = ms.get(i);
                 long t0 = System.currentTimeMillis();
-                r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m), 15000);
+                r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m), isPro(m) ? 30000 : 15000);   // Pro thinks longer
                 if ((Integer) r[0] == 400 && String.valueOf(r[1]).toLowerCase().contains("think"))      // this model doesn't take the thinking setting
                     r = http(k, "POST", "models/" + m + ":generateContent", body, 30000);
                 String usage = "";
                 try { JSONObject u = new JSONObject((String) r[1]).optJSONObject("usageMetadata"); if (u != null) usage = " in=" + u.optInt("promptTokenCount") + " think=" + u.optInt("thoughtsTokenCount") + " out=" + u.optInt("candidatesTokenCount"); } catch (Throwable ignored) {}
                 Log.i(TAG, "gemini " + m + " " + r[0] + " " + (System.currentTimeMillis() - t0) + " ms" + usage);
                 int code = (Integer) r[0];
-                if (code == 200) { if (!m.equals(prefs(c).getString("aiModel", ""))) prefs(c).edit().putString("aiModel", m).apply(); break; }
+                if (code == 200) {
+                    if (!isPro(m) && !m.equals(prefs(c).getString("aiModel", ""))) prefs(c).edit().putString("aiModel", m).apply();   // the Flash to start with
+                    prefs(c).edit().putString("aiLast", m).apply();      // what answered last (shown in Settings)
+                    break;
+                }
                 if (!(code == -2 || code == 404 || code == 429 || code >= 500)) break;   // a real error (bad key, bad request): no point trying others
                 if (code == 404) {   // retired ("no longer available") or unknown: drop it for good
                     SharedPreferences p = prefs(c); String d = p.getString("aiDead", "");
                     if (!("," + d + ",").contains("," + m + ",")) p.edit().putString("aiDead", d.isEmpty() ? m : d + "," + m).apply();
                     Log.i(TAG, "gemini " + m + " retired, not used again");
-                } else { busyUntil.put(m, System.currentTimeMillis() + 10 * 60_000L); busy = true; }
+                } else { busyUntil.put(m, System.currentTimeMillis() + (isPro(m) && code == 429 ? 30 : 10) * 60_000L); busy = true; }   // Pro's free quota: wait longer
             }
             if (r == null) return out.put("ok", false).put("error", "No Gemini model available for this key");
             if ((Integer) r[0] != 200) {
@@ -188,7 +205,9 @@ final class Gemini {
             Object[] r = models(k);
             if (r[0] == null) return o.put("ok", false).put("error", r[1]);
             @SuppressWarnings("unchecked") java.util.List<String> l = (java.util.List<String>) r[0];
-            prefs(c).edit().putString("aiModels", android.text.TextUtils.join(",", l)).putString("aiModel", l.get(0)).putString("aiModelKey", k).putLong("aiModelAt", System.currentTimeMillis()).apply();
+            @SuppressWarnings("unchecked") java.util.List<String> pl = (java.util.List<String>) r[2];
+            prefs(c).edit().putString("aiModels", android.text.TextUtils.join(",", l)).putString("aiPro", android.text.TextUtils.join(",", pl))
+                    .putString("aiModel", l.get(0)).putString("aiModelKey", k).putLong("aiModelAt", System.currentTimeMillis()).apply();
             return o.put("ok", true).put("model", l.get(0));
         } catch (Throwable t) { return o; }
     }

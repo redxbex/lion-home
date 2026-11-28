@@ -3714,6 +3714,10 @@ const ls = { open:false, mode:'set', sec:0, step:0, zone:'rail', i:0, bi:0, sub:
 const lsDone = () => { try { return !!localStorage.getItem('lsDone'); } catch(e) { return true; } };
 const lsPray = () => { try { return typeof A.prayerTimes === 'function' ? JSON.parse(A.prayerTimes()) : null; } catch(e) { return null; } };
 const lsLang = () => ({ en:'English', fr:'Français' })[A.getPref('aiLang')] || 'Darija';
+// Ask Lion's model (pref aiMode): Fast = Gemini Flash, Smart = Gemini Pro first, Flash when Pro is busy or over its free limit
+const lsAiModeSub = () => { const last = A.getPref('aiLast') || '', smart = A.getPref('aiMode') === 'smart';
+  const was = last ? '  ·  Last answer: ' + last.replace(/^gemini-/, 'Gemini ').replace(/-/g, ' ') : '';
+  return (smart ? 'Gemini Pro: better picks, a few seconds slower. Uses Flash when Pro is busy' : 'Gemini Flash: quick answers. Smart uses Gemini Pro for better picks') + was; };
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
@@ -3937,6 +3941,7 @@ function lsSecDef(id){
     lead:'In your own words, like “a funny film under 90 minutes” or “wach kayn chi episode jdid?”. Press the mic on the remote, or type on your phone.',
     chip:aiOn() ? ['ok', 'Ready'] : ['warn', 'Needs a free key from Google AI Studio'], rows:[
       { t:'Lion answers in', s:'Darija is written in Arabic script', v:lsLang() + '  ›', act:lsNextLang },
+      { t:'Thinking', s:lsAiModeSub(), v:(A.getPref('aiMode') === 'smart' ? 'Smart' : 'Fast') + '  ›', act:() => A.setPref('aiMode', A.getPref('aiMode') === 'smart' ? '' : 'smart') },
       { t:aiOn() ? 'Change the key' : 'Add your key', s:'Paste it in the “AI concierge” card on your phone', v:'Phone  ›', act:lsToPhone },
       { t:'Ask from your phone', s:'Type or speak in the “Ask Lion” box, in Darija too', v:'Phone  ›', act:lsToPhone },
     ] });
