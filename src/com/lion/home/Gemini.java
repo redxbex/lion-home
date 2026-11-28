@@ -153,8 +153,9 @@ final class Gemini {
             for (int i = 0; i < ms.size(); i++) {   // refusals (429/404) take ~0.2 s, so the time budget below is the real limit
                 if (i > 0 && System.currentTimeMillis() - start > 40_000) break;   // the viewer is waiting: stop after ~40 s
                 m = ms.get(i);
+                final boolean deep = smart(c) && !isPro(m) && !m.contains("lite");   // Smart without Pro: Flash thinks hard instead
                 long t0 = System.currentTimeMillis();
-                r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m), isPro(m) ? 30000 : 15000);   // Pro thinks longer
+                r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m, deep), isPro(m) || deep ? 30000 : 15000);   // Pro and deep Flash think longer
                 if ((Integer) r[0] == 400 && String.valueOf(r[1]).toLowerCase().contains("think"))      // this model doesn't take the thinking setting
                     r = http(k, "POST", "models/" + m + ":generateContent", body, 30000);
                 String usage = "";
@@ -189,13 +190,13 @@ final class Gemini {
         }
     }
 
-    /** little thinking: the concierge's steps are simple and the viewer is waiting (Gemini 3: thinkingLevel, 2.5: a small budget) */
-    static String fast(String body, String model) {
+    /** little thinking (deep = Smart on Flash: high level / 4096 budget): the concierge's steps are simple and the viewer is waiting (Gemini 3: thinkingLevel, 2.5: a small budget) */
+    static String fast(String body, String model, boolean deep) {
         try {
             JSONObject b = new JSONObject(body);
             JSONObject g = b.optJSONObject("generationConfig"); if (g == null) { g = new JSONObject(); b.put("generationConfig", g); }
             JSONObject t = new JSONObject();
-            if (ver(model) >= 3) t.put("thinkingLevel", "low"); else t.put("thinkingBudget", 512);
+            if (ver(model) >= 3) t.put("thinkingLevel", deep ? "high" : "low"); else t.put("thinkingBudget", deep ? 4096 : 512);
             g.put("thinkingConfig", t);
             return b.toString();
         } catch (Throwable e) { return body; }

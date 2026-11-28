@@ -3717,7 +3717,7 @@ const lsLang = () => ({ en:'English', fr:'Français' })[A.getPref('aiLang')] || 
 // Ask Lion's model (pref aiMode): Fast = Gemini Flash, Smart = Gemini Pro first, Flash when Pro is busy or over its free limit
 const lsAiModeSub = () => { const last = A.getPref('aiLast') || '', smart = A.getPref('aiMode') === 'smart';
   const was = last ? '  ·  Last answer: ' + cgModelName(last) : '';
-  return (smart ? 'Gemini Pro: better picks, a few seconds slower. Uses Flash when Pro is busy' : 'Gemini Flash: quick answers. Smart uses Gemini Pro for better picks') + was; };
+  return (smart ? 'Better picks, a few seconds slower: Gemini Pro when your key allows it, otherwise Flash thinking harder' : 'Gemini Flash: quick answers. Smart thinks harder for better picks') + was; };
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
@@ -4594,7 +4594,8 @@ const cgModelName = m => String(m || '').replace(/^gemini-/, 'Gemini ').replace(
 function cgModelNote(){
   if (A.getPref('aiMode') !== 'smart' || !cg.model) return;
   const why = { limit:'Pro is over your key’s free limit', none:'your key has no Gemini Pro', busy:'Pro was busy' }[cg.pro];
-  toast('Answered by ' + cgModelName(cg.model) + (why ? '  ·  ' + why : ''), 5000);
+  const deep = !/-pro/.test(cg.model) && !/lite/.test(cg.model);   // Flash in Smart mode thinks harder
+  toast('Answered by ' + cgModelName(cg.model) + (deep ? ', thinking harder' : '') + (why ? '  ·  ' + why : ''), 5000);
 }
 // ---- the loop: Gemini calls tools until it shows something
 async function cgRun(q){
