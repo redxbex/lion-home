@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
                     if (m.find()) len = Integer.parseInt(m.group(1));
                 } catch (Throwable t) { Log.w(TAG, "trailer length: " + t); }
                 final long need = (len > 0 ? Math.max(10, len - 8) : 45) * 1000L;    // played this long = it reached the end
-                String title = null; long playing = 0, start = System.currentTimeMillis(), stoppedAt = 0;
+                String title = null; long playing = 0, start = System.currentTimeMillis(), stoppedAt = 0, counted = 0, lastPoll = 0; boolean wasPlaying = false;
                 Thread.sleep(2000);
                 while (my == trailerWatch && !front && System.currentTimeMillis() - start < 20 * 60_000L) {
                     if (adb == null) adb = AdbClient.connect("127.0.0.1", ADB_PORT, AdbClient.loadOrCreateKey(getFilesDir()), "lionhome@tv", () -> {}, 5000);
@@ -279,15 +279,26 @@ public class MainActivity extends Activity {
                     java.util.regex.Matcher st = java.util.regex.Pattern.compile("state=PlaybackState \\{state=([A-Z_]+)").matcher(out);
                     java.util.regex.Matcher de = java.util.regex.Pattern.compile("description=(.*)").matcher(out);
                     String state = st.find() ? st.group(1) : "NONE", desc = de.find() ? de.group(1).trim() : "";
+                    long now = System.currentTimeMillis();
                     if (title == null) {                                                // waiting for the trailer to start
-                        if ("PLAYING".equals(state) && !desc.isEmpty()) { title = desc; playing = System.currentTimeMillis(); Log.i(TAG, "trailer watch: playing \"" + desc + "\", " + len + " s"); }
-                        else if (System.currentTimeMillis() - start > 40_000) { Log.i(TAG, "trailer watch: never saw it play"); return; }
+                        if ("PLAYING".equals(state) && !desc.isEmpty()) { title = desc; playing = now; lastPoll = now; wasPlaying = true; Log.i(TAG, "trailer watch: playing \"" + desc + "\", " + len + " s"); }
+                        else if (now - start > 40_000) { Log.i(TAG, "trailer watch: never saw it play"); return; }
+                        Thread.sleep(800);                                               // catch the start closely: the count begins here
+                        continue;
                     } else {
                         boolean other = !desc.isEmpty() && !desc.equals(title), stopped = !"PLAYING".equals(state) && !"PAUSED".equals(state) && !"BUFFERING".equals(state);
+                        // count only the time it was playing this trailer (a pause or buffering doesn't use up the trailer)
+                        if (wasPlaying && !other) counted += now - lastPoll;
+                        wasPlaying = "PLAYING".equals(state) && !other; lastPoll = now;
+                        if (len > 0 && !other && counted >= len * 1000L - 700) {      // the trailer's own length has played: back now, before autoplay
+                            Log.i(TAG, "trailer watch: " + len + " s played (" + (now - playing) / 1000 + " s on the clock), back to Lion");
+                            adb.shell("am start -n " + getPackageName() + "/.MainActivity");   // = HOME from another app: Lion comes back as it was
+                            return;
+                        }
                         if ("PLAYING".equals(state) && !other) stoppedAt = 0;
-                        else if (stopped && stoppedAt == 0) stoppedAt = System.currentTimeMillis();
-                        long played = System.currentTimeMillis() - playing;
-                        if (other || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > 5000)) {
+                        else if (stopped && stoppedAt == 0) stoppedAt = now;
+                        long played = counted;
+                        if (other || (stoppedAt > 0 && now - stoppedAt > 5000)) {
                             if (played >= need) {
                                 Log.i(TAG, "trailer watch: ended after " + played / 1000 + " s (" + (other ? "next video" : "stopped") + "), back to Lion");
                                 adb.shell("am start -n " + getPackageName() + "/.MainActivity");   // = HOME from another app: Lion comes back as it was
@@ -295,7 +306,8 @@ public class MainActivity extends Activity {
                             return;
                         }
                     }
-                    Thread.sleep(3000);
+                    // every 3 s; closer to the end, wake up right at it
+                    Thread.sleep(len > 0 ? Math.max(300, Math.min(3000, len * 1000L - 700 - counted)) : 3000);
                 }
             } catch (Throwable t) { Log.w(TAG, "trailer watch: " + t); }
             finally { if (adb != null) adb.close(); }
