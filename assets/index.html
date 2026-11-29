@@ -1679,6 +1679,12 @@ function tasteSaw(id, n, t, g, y, src){
   taste.w[id] = { n:n || (o && o.n) || '', t:t === 'series' ? 'series' : 'movie', g:gs.length ? gs : (o && o.g) || [], y:String(y || (o && o.y) || '').slice(0, 4), at:Date.now(), s:src || (o && o.s) || 'cont' };
   tasteSave();
 }
+// ids the viewer already started or watched: Lion's record (Continue Watching rows, plays) + Movie Paradise history
+function cgSeen(){
+  const s = new Set(Object.keys(taste.w));
+  try { const m = typeof A.mpTaste === 'function' ? JSON.parse(A.mpTaste() || '{}') : {}; (m.watched || []).forEach(x => s.add(x.id)); } catch(e) {}
+  return s;
+}
 function tasteNo(p){
   taste.no[p.id] = { n:p.name || '', t:p.type || 'movie', g:(p.genres || []).slice(0, 2).join('/'), at:Date.now() };
   tasteSave();
@@ -1707,7 +1713,7 @@ function tasteText(){
   const films = w.filter(([, x]) => x.t === 'movie').length, shows = w.length - films;
   let t = `\nViewer's taste, from what they watched on Nuvio (${films} films, ${shows} series):`;
   if (top) t += `\n- Genres they watch most: ${top}.`;
-  if (w.length) t += `\n- Recently watched (most recent first): ${w.slice(0, 25).map(([id, x]) => `${x.n}${x.y ? ' (' + x.y + ')' : ''} ${id}`).join('; ')}.`;
+  if (w.length) t += `\n- Recently watched or in progress (most recent first; already started, so not new picks): ${w.slice(0, 25).map(([id, x]) => `${x.n}${x.y ? ' (' + x.y + ')' : ''} ${id}`).join('; ')}.`;
   if (no.length) t += `\n- They said "Not for me" to: ${no.slice(0, 40).map(([id, x]) => `${x.n}${x.g ? ' [' + x.g + ']' : ''} ${id}`).join('; ')}. Never pick these again; if several share a genre or style, avoid that too unless asked.`;
   return t + '\n' + mp;
 }
@@ -4472,6 +4478,7 @@ How to work:
 - Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
+- Never pick something the viewer already started or watched (their recently watched list and Movie Paradise watched ids) unless they ask to rewatch or continue; such picks are dropped.
 - Taste: the request comes with what the viewer watched and what they turned down, and, when connected, their Movie Paradise ratings, history and watchlist (their own ratings matter most). For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
 - Language or country ("Arabic", "Egyptian", "Moroccan", "Turkish series", "Korean", "Bollywood"…): when tmdb_discover is available, call it first with language and/or country (and genre/year); it knows the real original language. Prefer titles with enough votes.
 - The catalogue doesn't record the spoken language: judge it from your knowledge of the title and its country.
@@ -4687,8 +4694,16 @@ async function cgTool(name, a){
     if (name === 'show_picks') {
       const ps = [];
       const turned = (a.picks || []).filter(p => p.source !== 'youtube' && taste.no[p.id]).map(p => p.id);
-      if (turned.length && turned.length === (a.picks || []).length) return { error:`The viewer said "Not for me" to ${turned.join(', ')}. Pick other titles.` };
-      for (const p of (a.picks || []).filter(p => p.source === 'youtube' || !taste.no[p.id]).slice(0, 3)) {
+      // already started or watched (Continue Watching, played from Lion, Movie Paradise history): not a new suggestion,
+      // unless the request is about rewatching / carrying on
+      const again = /re-?watch|again|continue|resume|carry on|finish|کمل|كمل|نكمل|عاود|نعاود|من جديد|encore|revoir/i.test(cg.q1 || '');
+      const seen = again ? new Set() : cgSeen();
+      const started = (a.picks || []).filter(p => p.source !== 'youtube' && seen.has(p.id)).map(p => p.id);
+      const keep = (a.picks || []).filter(p => p.source === 'youtube' || (!taste.no[p.id] && !seen.has(p.id)));
+      if (!keep.length && (turned.length || started.length)) return { error:(turned.length ? `The viewer said "Not for me" to ${turned.join(', ')}. ` : '')
+        + (started.length ? `They already started or watched ${started.join(', ')}. ` : '') + 'Pick other titles they have not seen.' };
+      if (started.length) A.log('ask: dropped already started/watched ' + started.join(' '));
+      for (const p of keep.slice(0, 3)) {
         if (p.source === 'youtube') {
           const v = cg.yt[p.id]; if (!v) continue;
           ps.push({ yt:true, id:p.id, name:cleanTitle(v.title), meta:[v.ch, v.len].filter(Boolean).join(' · '), reason:p.reason || '',
