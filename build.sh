@@ -13,8 +13,10 @@ JAR="$SDK/platforms/android-34/android.jar"
 rm -rf build && mkdir -p build/res build/gen build/classes build/dex
 
 "$BT/aapt2.exe" compile --dir res -o build/res/
-"$BT/aapt2.exe" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
-  -A assets --java build/gen --min-sdk-version 26 --target-sdk-version 34 build/res/*.flat
+link() { "$BT/aapt2.exe" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
+  -A assets --java build/gen --min-sdk-version 26 --target-sdk-version 34 build/res/*.flat; }
+# Windows sometimes still holds a file from the last build for a moment ("failed to open APK: I/O error"): retry once
+link || { sleep 3; rm -f build/unsigned.apk; link; }
 
 # keys that stay out of the repo: keys.properties (git-ignored), e.g. HL_KEY=... ; missing = empty (the phone page can set one)
 HL=""

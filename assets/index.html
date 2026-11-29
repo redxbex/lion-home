@@ -1666,10 +1666,10 @@ async function loadAll(){
 }
 
 // ---- the viewer's taste (pref cgTaste): w = watched {id: {n, t, g, y, at, s:'cont'|'play'}}, no = "Not for me" {id: {n, t, g, at}}
-let taste = (() => { try { const t = JSON.parse(A.getPref('cgTaste') || '{}'); return { w:t.w || {}, no:t.no || {} }; } catch(e) { return { w:{}, no:{} }; } })();
+let taste = (() => { try { const t = JSON.parse(A.getPref('cgTaste') || '{}'); return { w:t.w || {}, no:t.no || {}, sh:t.sh || {} }; } catch(e) { return { w:{}, no:{}, sh:{} }; } })();
 function tasteSave(){
   const trim = (o, n) => Object.keys(o).sort((a, b) => o[b].at - o[a].at).slice(n).forEach(k => delete o[k]);
-  trim(taste.w, 150); trim(taste.no, 100);
+  trim(taste.w, 150); trim(taste.no, 100); trim(taste.sh, 90);
   try { A.setPref('cgTaste', JSON.stringify(taste)); } catch(e) {}
 }
 function tasteSaw(id, n, t, g, y, src){
@@ -1707,13 +1707,15 @@ function mpText(){
 function tasteText(){
   const mp = mpText();
   const w = Object.entries(taste.w).sort((a, b) => b[1].at - a[1].at), no = Object.entries(taste.no).sort((a, b) => b[1].at - a[1].at);
-  if (!w.length && !no.length) return mp;
+  if (!w.length && !no.length && !Object.keys(taste.sh).length) return mp;
   const cnt = {}; w.forEach(([, x]) => (x.g || []).forEach(g => cnt[g] = (cnt[g] || 0) + 1));
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, n]) => `${g} (${n})`).join(', ');
   const films = w.filter(([, x]) => x.t === 'movie').length, shows = w.length - films;
   let t = `\nViewer's taste, from what they watched on Nuvio (${films} films, ${shows} series):`;
   if (top) t += `\n- Genres they watch most: ${top}.`;
   if (w.length) t += `\n- Recently watched or in progress (most recent first; already started, so not new picks): ${w.slice(0, 25).map(([id, x]) => `${x.n}${x.y ? ' (' + x.y + ')' : ''} ${id}`).join('; ')}.`;
+  const sh = Object.entries(taste.sh).filter(([, x]) => Date.now() - x.at < 14 * 864e5).sort((a, b) => b[1].at - a[1].at);
+  if (sh.length) t += `\n- Already offered to them recently (don't offer again, find fresh titles): ${sh.slice(0, 40).map(([id, x]) => `${x.n} ${id}`).join('; ')}.`;
   if (no.length) t += `\n- They said "Not for me" to: ${no.slice(0, 40).map(([id, x]) => `${x.n}${x.g ? ' [' + x.g + ']' : ''} ${id}`).join('; ')}. Never pick these again; if several share a genre or style, avoid that too unless asked.`;
   return t + '\n' + mp;
 }
@@ -4001,7 +4003,7 @@ function lsSecDef(id){
       { t:'Ask from your phone', s:'Type or speak in the “Ask Lion” box, in Darija too', v:'Phone  ›', act:lsToPhone },
       { t:'Worldwide films (TMDB)', s:tmdbKey() ? 'On: better Arabic, Moroccan, Turkish and other films and series. This product uses the TMDB API but is not endorsed or certified by TMDB.' : 'Add a free TMDB key in the “AI concierge” card on your phone for better Arabic and world films', v:(tmdbKey() ? 'On' : 'Phone') + '  ›', act:lsToPhone },
       { t:'Your taste', s:`Learned from ${Object.keys(taste.w).length} titles you watched; ${Object.keys(taste.no).length} marked “Not for me”` + lsMpLine(), v:'Forget  ›',
-        act:() => { taste = { w:{}, no:{} }; tasteSave(); toast('Lion forgot your taste. It learns again from what you watch', 4000); } },
+        act:() => { taste = { w:{}, no:{}, sh:{} }; tasteSave(); toast('Lion forgot your taste. It learns again from what you watch', 4000); } },
     ] });
   if (id === 'music') {
     const np = A.getPref('npOn') !== 'off', lis = typeof A.canListen === 'function' ? A.canListen() : true, rows = [];
@@ -4478,6 +4480,7 @@ How to work:
 - Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
+- Never offer the same titles twice: skip anything listed as already offered.
 - Never pick something the viewer already started or watched (their recently watched list and Movie Paradise watched ids) unless they ask to rewatch or continue; such picks are dropped.
 - Taste: the request comes with what the viewer watched and what they turned down, and, when connected, their Movie Paradise ratings, history and watchlist (their own ratings matter most). For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
 - Language or country ("Arabic", "Egyptian", "Moroccan", "Turkish series", "Korean", "Bollywood"…): when tmdb_discover is available, call it first with language and/or country (and genre/year); it knows the real original language. Prefer titles with enough votes.
@@ -4698,11 +4701,12 @@ async function cgTool(name, a){
       // unless the request is about rewatching / carrying on
       const again = /re-?watch|again|continue|resume|carry on|finish|کمل|كمل|نكمل|عاود|نعاود|من جديد|encore|revoir/i.test(cg.q1 || '');
       const seen = again ? new Set() : cgSeen();
+      if (!again) Object.entries(taste.sh).forEach(([id, x]) => { if (Date.now() - x.at < 14 * 864e5) seen.add(id); });   // offered in the last 2 weeks
       const started = (a.picks || []).filter(p => p.source !== 'youtube' && seen.has(p.id)).map(p => p.id);
       const keep = (a.picks || []).filter(p => p.source === 'youtube' || (!taste.no[p.id] && !seen.has(p.id)));
       if (!keep.length && (turned.length || started.length)) return { error:(turned.length ? `The viewer said "Not for me" to ${turned.join(', ')}. ` : '')
-        + (started.length ? `They already started or watched ${started.join(', ')}. ` : '') + 'Pick other titles they have not seen.' };
-      if (started.length) A.log('ask: dropped already started/watched ' + started.join(' '));
+        + (started.length ? `They already started, watched or were recently offered ${started.join(', ')}. ` : '') + 'Pick other titles they have not seen or been offered.' };
+      if (started.length) A.log('ask: dropped already started/watched/offered ' + started.join(' '));
       for (const p of keep.slice(0, 3)) {
         if (p.source === 'youtube') {
           const v = cg.yt[p.id]; if (!v) continue;
@@ -4725,6 +4729,7 @@ async function cgTool(name, a){
         await Promise.race([Promise.all(cg.ims.map(im => im.decode().catch(() => {}))), new Promise(r => setTimeout(r, 6000))]);
         if (my !== cg.seq || !cg.open) return { ok:true };
       }
+      ps.forEach(p => { if (!p.yt && /^tt\d+/.test(p.id || '')) taste.sh[p.id] = { n:p.name || '', at:Date.now() }; }); tasteSave();
       cg.picks = ps; cg.pi = 0; cg.note = a.note || ''; cgShow('pick'); return { ok:true };
     }
     if (name === 'show_recap') {
