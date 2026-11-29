@@ -806,6 +806,10 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** the viewer's Movie Paradise copy for Ask Lion: {at, user, rated, watched, wl} or "{}" */
+        @JavascriptInterface
+        public String mpTaste() { return getSharedPreferences("lion", MODE_PRIVATE).getString("mpTaste", "{}"); }
+
         /** TizenTube's own feed (the account signed in inside TizenTube), read through the TV's adb. Answers onTt(cb, json). */
         @JavascriptInterface
         public void ttFeed(final String cb) {

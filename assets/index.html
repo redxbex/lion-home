@@ -1684,9 +1684,24 @@ function tasteNo(p){
   tasteSave();
 }
 // a short summary for the model: genres they watch most, recent titles, and the ones they turned down
+// Movie Paradise (A.mpTaste, read once a day by MovieParadise.java): ratings, history, watchlist
+function mpText(){
+  let m = {}; try { m = typeof A.mpTaste === 'function' ? JSON.parse(A.mpTaste() || '{}') : {}; } catch(e) {}
+  const rated = m.rated || [], watched = m.watched || [], wl = m.wl || [];
+  if (!rated.length && !watched.length && !wl.length) return '';
+  const nm = x => `${x.n}${x.y ? ' (' + x.y + ')' : ''}`;
+  const loved = rated.filter(x => x.r >= 8).sort((a, b) => b.r - a.r).slice(0, 30), bad = rated.filter(x => x.r <= 5).sort((a, b) => a.r - b.r).slice(0, 20);
+  let t = `\nFrom their Movie Paradise account (their own ratings out of 10; ${rated.length} rated, ${watched.length} watched):`;
+  if (loved.length) t += `\n- Loved: ${loved.map(x => `${nm(x)} ${x.r}`).join('; ')}. Lean towards titles like these.`;
+  if (bad.length) t += `\n- Disliked: ${bad.map(x => `${nm(x)} ${x.r}`).join('; ')}. Steer away from that kind.`;
+  if (wl.length) t += `\n- On their watchlist (they want to see these; a good pick when one fits the request): ${wl.slice(0, 25).map(x => `${nm(x)} ${x.id}`).join('; ')}.`;
+  if (watched.length) t += `\n- Already watched, don't pick unless asked to rewatch: ${watched.slice(0, 300).map(x => x.id).join(' ')}.`;
+  return t + '\n';
+}
 function tasteText(){
+  const mp = mpText();
   const w = Object.entries(taste.w).sort((a, b) => b[1].at - a[1].at), no = Object.entries(taste.no).sort((a, b) => b[1].at - a[1].at);
-  if (!w.length && !no.length) return '';
+  if (!w.length && !no.length) return mp;
   const cnt = {}; w.forEach(([, x]) => (x.g || []).forEach(g => cnt[g] = (cnt[g] || 0) + 1));
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, n]) => `${g} (${n})`).join(', ');
   const films = w.filter(([, x]) => x.t === 'movie').length, shows = w.length - films;
@@ -1694,7 +1709,7 @@ function tasteText(){
   if (top) t += `\n- Genres they watch most: ${top}.`;
   if (w.length) t += `\n- Recently watched (most recent first): ${w.slice(0, 25).map(([id, x]) => `${x.n}${x.y ? ' (' + x.y + ')' : ''} ${id}`).join('; ')}.`;
   if (no.length) t += `\n- They said "Not for me" to: ${no.slice(0, 40).map(([id, x]) => `${x.n}${x.g ? ' [' + x.g + ']' : ''} ${id}`).join('; ')}. Never pick these again; if several share a genre or style, avoid that too unless asked.`;
-  return t + '\n';
+  return t + '\n' + mp;
 }
 // ---------- per-app hero: the highlighted dock app takes over the whole screen
 let homeItems = [], heroPkg = '';        // heroPkg '' = the home hero
@@ -3750,6 +3765,8 @@ const lsLang = () => ({ en:'English', fr:'Français' })[A.getPref('aiLang')] || 
 const lsAiModeSub = () => { const last = A.getPref('aiLast') || '', smart = A.getPref('aiMode') === 'smart';
   const was = last ? '  ·  Last answer: ' + cgModelName(last) : '';
   return (smart ? 'Gemini Pro when your key allows it (better picks, slower), otherwise Flash' : 'Gemini Flash: quick answers. Smart uses Gemini Pro when your key allows it') + was; };
+const lsMpLine = () => { let m = {}; try { m = typeof A.mpTaste === 'function' ? JSON.parse(A.mpTaste() || '{}') : {}; } catch(e) {}
+  return m.at ? `  ·  Movie Paradise${m.user ? ' (' + m.user + ')' : ''}: ${(m.rated || []).length} rated, ${(m.watched || []).length} watched` : ''; };
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
@@ -3976,7 +3993,7 @@ function lsSecDef(id){
       { t:'Thinking', s:lsAiModeSub(), v:(A.getPref('aiMode') === 'smart' ? 'Smart' : 'Fast') + '  ›', act:() => A.setPref('aiMode', A.getPref('aiMode') === 'smart' ? '' : 'smart') },
       { t:aiOn() ? 'Change the key' : 'Add your key', s:'Paste it in the “AI concierge” card on your phone', v:'Phone  ›', act:lsToPhone },
       { t:'Ask from your phone', s:'Type or speak in the “Ask Lion” box, in Darija too', v:'Phone  ›', act:lsToPhone },
-      { t:'Your taste', s:`Learned from ${Object.keys(taste.w).length} titles you watched; ${Object.keys(taste.no).length} marked “Not for me”`, v:'Forget  ›',
+      { t:'Your taste', s:`Learned from ${Object.keys(taste.w).length} titles you watched; ${Object.keys(taste.no).length} marked “Not for me”` + lsMpLine(), v:'Forget  ›',
         act:() => { taste = { w:{}, no:{} }; tasteSave(); toast('Lion forgot your taste. It learns again from what you watch', 4000); } },
     ] });
   if (id === 'music') {
@@ -4454,7 +4471,7 @@ How to work:
 - Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
-- Taste: the request comes with what the viewer watched and what they turned down. For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
+- Taste: the request comes with what the viewer watched and what they turned down, and, when connected, their Movie Paradise ratings, history and watchlist (their own ratings matter most). For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
 - The catalogue doesn't record the spoken language: judge it from your knowledge of the title and its country.
 - Hard limits (like "under 90 minutes") must really hold for every pick, alternatives included; a pick that breaks one needs it said in note. If nothing fits every condition, show the closest titles and say so plainly in note, e.g. "Nothing dark in Arabic under 90 min, these are the closest".
 - When it fits, prefer what is in my_titles (e.g. "continue my show"). Don't pick a film they have already finished.

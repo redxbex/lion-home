@@ -54,7 +54,7 @@ final class Phone {
     private static final String TAG = "LionPhone";
     static final int PORT = 8765;
     /** Settings that belong to the person (copied between TVs, editable from the phone). */
-    static final String[] SYNC = {"dock", "style", "favTeams", "tickPos", "alertsOn", "heroSrc", "hlKey", "hlKey2", "todLook", "ctDark", "prayOn", "prayCity", "aiKey", "aiLang", "aiMode", "cgTaste"};
+    static final String[] SYNC = {"dock", "style", "favTeams", "tickPos", "alertsOn", "heroSrc", "hlKey", "hlKey2", "todLook", "ctDark", "prayOn", "prayCity", "aiKey", "aiLang", "aiMode", "cgTaste", "mpToken"};
 
     private static Phone inst;
     private final Context ctx;
@@ -95,6 +95,8 @@ final class Phone {
         }, "lion-http").start();
         // look for a newer Lion Home on the other TVs: 2 minutes after start, then every 6 hours
         sched.scheduleWithFixedDelay(() -> checkUpdate(false), 120, 6 * 3600, TimeUnit.SECONDS);
+        // Movie Paradise (Ask Lion's taste): 90 s after start, then every 6 hours; it reads at most once every 20 h
+        sched.scheduleWithFixedDelay(() -> MovieParadise.sync(ctx, false), 90, 6 * 3600, TimeUnit.SECONDS);
         // My List: catch up with the other TVs 45 s after start, then every 3 hours
         sched.scheduleWithFixedDelay(this::syncList, 45, 3 * 3600, TimeUnit.SECONDS);
     }
@@ -150,7 +152,10 @@ final class Phone {
     void applySettings(JSONObject s) {
         SharedPreferences.Editor e = prefs().edit();
         for (String k : SYNC) if (s.has(k)) e.putString(k, s.optString(k, ""));
+        // a token removed: forget what was read with it; a new one (e.g. sent from another TV): read it soon
+        if (s.has("mpToken") && s.optString("mpToken", "").isEmpty()) e.remove("mpTaste").remove("mpAt").remove("mpUser").remove("mpErr");
         e.apply();
+        if (s.optString("mpToken", "").length() > 0 && prefs().getLong("mpAt", 0) == 0) new Thread(() -> MovieParadise.sync(ctx, false)).start();
         PrayerAlarm.schedule(ctx);
         js("window.onSettingsChanged && onSettingsChanged()");
     }
@@ -562,6 +567,7 @@ final class Phone {
                 return;
             }
             case "POST /api/aiTest": send(out, 200, "application/json", Gemini.test(ctx).toString()); return;   // after a Gemini key is saved
+            case "POST /api/mpTest": send(out, 200, "application/json", MovieParadise.test(ctx).toString()); return;   // after a Movie Paradise token is saved
             case "GET /api/teams": send(out, 200, "application/json", teams(q.getOrDefault("q", ""), "1".equals(q.get("online"))).toString()); return;
             case "GET /api/peers": send(out, 200, "application/json", peerList("1".equals(q.get("fresh"))).toString()); return;
             case "POST /api/send": {
@@ -658,6 +664,11 @@ final class Phone {
         s.put("canOverlay", Settings.canDrawOverlays(ctx));
         s.put("prayer", PrayerAlarm.json(ctx));
         s.put("aiModel", prefs().getString("aiModel", ""));
+        JSONObject mp = new JSONObject().put("user", prefs().getString("mpUser", "")).put("at", prefs().getLong("mpAt", 0)).put("err", prefs().getString("mpErr", ""));
+        try { JSONObject t = new JSONObject(prefs().getString("mpTaste", "{}"));
+            mp.put("rated", t.optJSONArray("rated") == null ? 0 : t.getJSONArray("rated").length()).put("watched", t.optJSONArray("watched") == null ? 0 : t.getJSONArray("watched").length())
+              .put("wl", t.optJSONArray("wl") == null ? 0 : t.getJSONArray("wl").length()); } catch (Exception ignored) {}
+        s.put("mp", mp);
         s.put("update", update == null ? JSONObject.NULL : update);
         return s;
     }

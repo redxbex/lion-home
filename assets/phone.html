@@ -122,6 +122,13 @@
     </section>
 
     <section class="card">
+      <h2>Movie Paradise</h2>
+      <p class="sub" id="mpSub">Ask Lion learns your taste from your Movie Paradise ratings, history and watchlist.</p>
+      <input id="mpTok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a personal token (mp_pat_…)">
+      <div class="flex mt"><button class="sm pri" id="mpSave">Connect</button><button class="sm" id="mpDel">Disconnect</button></div>
+    </section>
+
+    <section class="card">
       <h2>My List</h2>
       <p class="sub">Films and series to watch later. They show on both TVs under ★ My List and leave by themselves once watched in Nuvio.</p>
       <div id="ml"><div class="empty">Loading…</div></div>
@@ -257,7 +264,7 @@ async function load(){
   $('tvName').textContent = S.name;
   DOCK = (S.settings.dock || '').split(',').filter(p => p && S.apps.some(a => a.pkg === p));
   try { FAV = JSON.parse(S.settings.favTeams || '[]'); } catch(e) { FAV = []; }
-  renderDock(); renderFavs(); renderSegs(); renderKey(); renderAi(); renderUpdate(); renderPrayer(); loadList();
+  renderDock(); renderFavs(); renderSegs(); renderKey(); renderAi(); renderMp(); renderUpdate(); renderPrayer(); loadList();
   $('alSub').textContent = S.canOverlay ? 'Cards over other apps: kick-off, goals, full time.' : 'Allow them on the TV first: MENU → Favourite teams & alerts.';
 }
 
@@ -409,6 +416,32 @@ $('aiSave').onclick = async () => {
   renderAi();
 };
 $('aiDel').onclick = async () => { await set({ aiKey:'' }, 'Key removed'); renderAi(); };
+
+// ---- Movie Paradise (personal token: kept on the TV, sent only to Movie Paradise; read-only)
+function renderMp(){
+  const on = !!(S.settings.mpToken || ''), m = S.mp || {};
+  const when = m.at ? new Date(m.at).toLocaleString([], { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+  $('mpSub').textContent = on
+    ? `Connected${m.user ? ' as ' + m.user : ''}. ` + (m.at ? `Read ${when}: ${m.rated || 0} rated, ${m.watched || 0} watched, ${m.wl || 0} on your watchlist. Lion reads it again once a day.` : 'Reading your library…')
+      + (m.err ? ` Last read failed: ${m.err}.` : '')
+    : 'Ask Lion learns your taste from your Movie Paradise ratings, history and watchlist. On movieparadise.app go to Settings → Developer API, create a token with read access only (365 days), and paste it here. It stays on the TV and is sent only to Movie Paradise.';
+  $('mpTok').value = '';
+  $('mpTok').style.display = on ? 'none' : '';
+  $('mpSave').style.display = on ? 'none' : '';
+  $('mpDel').style.display = on ? '' : 'none';
+}
+$('mpSave').onclick = async () => {
+  const k = $('mpTok').value.trim();
+  if (!/^mp_pat_\S{20,}$/.test(k)) return toast('That does not look like a Movie Paradise token (mp_pat_…)');
+  await set({ mpToken:k }, 'Checking the token with Movie Paradise…');
+  try {
+    const r = await api('mpTest', {});
+    if (r.ok) { S.mp = { user:r.user }; toast(`Connected as ${r.user}. Reading your library…`, 4000); setTimeout(async () => { try { const st = await api('state'); S.mp = st.mp; renderMp(); } catch(e) {} }, 8000); }
+    else { await set({ mpToken:'' }, r.error); }
+  } catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV"); }
+  renderMp();
+};
+$('mpDel').onclick = async () => { await set({ mpToken:'' }, 'Movie Paradise disconnected'); S.mp = {}; renderMp(); };
 
 // ---- key
 function renderKey(){
