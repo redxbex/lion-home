@@ -3,6 +3,9 @@
 # Output: build/lion-home.apk
 set -euo pipefail
 cd "$(dirname "$0")"
+# Git Bash must turn /c/... paths into C:\... for the Windows tools (aapt2 reads android.jar):
+# with MSYS_NO_PATHCONV=1 (handy for adb) aapt2 fails with "failed to open APK: I/O error"
+unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL
 
 export JAVA_HOME="${JAVA_HOME:-/c/Users/RED/jdk17}"
 export PATH="$JAVA_HOME/bin:$PATH"
@@ -13,10 +16,8 @@ JAR="$SDK/platforms/android-34/android.jar"
 rm -rf build && mkdir -p build/res build/gen build/classes build/dex
 
 "$BT/aapt2.exe" compile --dir res -o build/res/
-link() { "$BT/aapt2.exe" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
-  -A assets --java build/gen --min-sdk-version 26 --target-sdk-version 34 build/res/*.flat; }
-# Windows sometimes still holds a file from the last build for a moment ("failed to open APK: I/O error"): retry once
-link || { sleep 3; rm -f build/unsigned.apk; link; }
+"$BT/aapt2.exe" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
+  -A assets --java build/gen --min-sdk-version 26 --target-sdk-version 34 build/res/*.flat
 
 # keys that stay out of the repo: keys.properties (git-ignored), e.g. HL_KEY=... ; missing = empty (the phone page can set one)
 HL=""

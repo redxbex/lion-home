@@ -1679,6 +1679,8 @@ function tasteSaw(id, n, t, g, y, src){
   taste.w[id] = { n:n || (o && o.n) || '', t:t === 'series' ? 'series' : 'movie', g:gs.length ? gs : (o && o.g) || [], y:String(y || (o && o.y) || '').slice(0, 4), at:Date.now(), s:src || (o && o.s) || 'cont' };
   tasteSave();
 }
+// Movie Paradise watchlist ids
+function cgWatchlist(){ try { const m = typeof A.mpTaste === 'function' ? JSON.parse(A.mpTaste() || '{}') : {}; return (m.wl || []).map(x => x.id); } catch(e) { return []; } }
 // ids the viewer already started or watched: Lion's record (Continue Watching rows, plays) + Movie Paradise history
 function cgSeen(){
   const s = new Set(Object.keys(taste.w));
@@ -1700,7 +1702,7 @@ function mpText(){
   let t = `\nFrom their Movie Paradise account (their own ratings out of 10; ${rated.length} rated, ${watched.length} watched):`;
   if (loved.length) t += `\n- Loved: ${loved.map(x => `${nm(x)} ${x.r}`).join('; ')}. Lean towards titles like these.`;
   if (bad.length) t += `\n- Disliked: ${bad.map(x => `${nm(x)} ${x.r}`).join('; ')}. Steer away from that kind.`;
-  if (wl.length) t += `\n- On their watchlist (they want to see these; a good pick when one fits the request): ${wl.slice(0, 25).map(x => `${nm(x)} ${x.id}`).join('; ')}.`;
+  if (wl.length) t += `\n- Their watchlist (a taste signal: the kind of titles they're drawn to; pick at most ONE of these per answer, the rest must be new finds): ${wl.slice(0, 25).map(x => `${nm(x)} ${x.id}`).join('; ')}.`;
   if (watched.length) t += `\n- Already watched, don't pick unless asked to rewatch: ${watched.slice(0, 300).map(x => x.id).join(' ')}.`;
   return t + '\n';
 }
@@ -4480,6 +4482,7 @@ How to work:
 - Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
+- Base picks on their taste (ratings, history, genres they watch), not on their watchlist: at most one watchlist title per answer; the others are new discoveries.
 - Never offer the same titles twice: skip anything listed as already offered.
 - Never pick something the viewer already started or watched (their recently watched list and Movie Paradise watched ids) unless they ask to rewatch or continue; such picks are dropped.
 - Taste: the request comes with what the viewer watched and what they turned down, and, when connected, their Movie Paradise ratings, history and watchlist (their own ratings matter most). For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
@@ -4704,6 +4707,13 @@ async function cgTool(name, a){
       if (!again) Object.entries(taste.sh).forEach(([id, x]) => { if (Date.now() - x.at < 14 * 864e5) seen.add(id); });   // offered in the last 2 weeks
       const started = (a.picks || []).filter(p => p.source !== 'youtube' && seen.has(p.id)).map(p => p.id);
       const keep = (a.picks || []).filter(p => p.source === 'youtube' || (!taste.no[p.id] && !seen.has(p.id)));
+      // at most one watchlist title per answer (unless they asked for their watchlist): the rest should be discoveries
+      if (!/watch ?list|my list|قائمة|ليستة|liste/i.test(cg.q1 || '')) {
+        const wlIds = new Set(cgWatchlist()), onWl = keep.filter(p => wlIds.has(p.id));
+        if (onWl.length > 1 && !cg.wlAsked) { cg.wlAsked = true; A.log('ask: too many watchlist picks ' + onWl.map(p => p.id).join(' '));
+          return { error:`${onWl.map(p => p.id).join(', ')} are all on their watchlist. Keep at most one of them and replace the others with new titles they haven't listed, matched to their ratings and history (use discover / tmdb_discover).` }; }
+        if (onWl.length > 1) keep.splice(0, keep.length, ...keep.filter(p => !wlIds.has(p.id) || p.id === onWl[0].id));   // asked once already: just trim
+      }
       if (!keep.length && (turned.length || started.length)) return { error:(turned.length ? `The viewer said "Not for me" to ${turned.join(', ')}. ` : '')
         + (started.length ? `They already started, watched or were recently offered ${started.join(', ')}. ` : '') + 'Pick other titles they have not seen or been offered.' };
       if (started.length) A.log('ask: dropped already started/watched/offered ' + started.join(' '));
@@ -4764,7 +4774,7 @@ function cgModelNote(){
 }
 // ---- the loop: Gemini calls tools until it shows something
 async function cgRun(q){
-  const my = ++cg.seq; cg.done = false; cg.t0 = Date.now(); cg.trace = []; cg.q1 = q; cg.models = [];
+  const my = ++cg.seq; cg.done = false; cg.t0 = Date.now(); cg.trace = []; cg.wlAsked = false; cg.q1 = q; cg.models = [];
   const hasNuvio = A.hasApp(NUVIO);
   const ctx = `Today is ${new Date().toDateString()}. ${hasNuvio ? '' : 'Nuvio is not installed on this TV, so only YouTube can play. '}`;
   const contents = [{ role:'user', parts:[{ text:ctx + tasteText() + '\nRequest: ' + q }] }];
