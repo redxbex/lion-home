@@ -247,41 +247,6 @@ public class MainActivity extends Activity {
 
     /** for VoiceHook: is Lion Home in front, or when did it last lose the front (the voice panel pauses it) */
     static volatile boolean front = false;
-    /** bumped when Lion comes back to the front: ends a running backToLion() watch */
-    static volatile int backWatch = 0;
-
-    /**
-     * After a trailer opens in another app (TizenTube's Back goes to its own home page, not back to us), the first Back
-     * press on the remote brings Lion back as it was. Watched through the TV's own adb: getevent sees the remote's keys
-     * (an app can't), in 25 s rounds (the adb socket times out at 30 s). Ends when Lion is back in front, when another
-     * app takes over, or after 3 hours.
-     */
-    void backToLion(String pkg) {
-        if (pkg == null) return;
-        final int my = ++backWatch;
-        new Thread(() -> {
-            try {
-                Thread.sleep(1500);                                                     // let the trailer app come up
-                long end = System.currentTimeMillis() + 3 * 3600_000L;
-                int notTop = 0;
-                while (my == backWatch && !front && System.currentTimeMillis() < end) {
-                    AdbClient adb = AdbClient.connect("127.0.0.1", ADB_PORT, AdbClient.loadOrCreateKey(getFilesDir()), "lionhome@tv", () -> {}, 5000);
-                    try {
-                        String top = adb.shell("dumpsys activity activities | grep -m1 topResumedActivity");
-                        if (!top.contains(pkg)) { if (++notTop >= 3) { Log.i(TAG, "back watch: " + pkg + " left the screen"); return; } Thread.sleep(1000); continue; }
-                        notTop = 0;
-                        String ev = adb.shell("timeout 25 getevent -lq | grep -m1 -E 'KEY_BACK +DOWN'");
-                        if (ev.contains("KEY_BACK") && my == backWatch && !front) {
-                            Thread.sleep(250);                                         // the trailer app has its Back too: then we take over
-                            Log.i(TAG, "back watch: Back pressed in " + pkg + ", returning to Lion");
-                            adb.shell("am start -n " + getPackageName() + "/.MainActivity");   // = HOME from another app: Lion comes back as it was
-                            return;
-                        }
-                    } finally { adb.close(); }
-                }
-            } catch (Throwable t) { Log.w(TAG, "back watch: " + t); }
-        }).start();
-    }
     /** for PrayerAlarm: the page to tell when a prayer time comes and we are in front */
     static java.lang.ref.WeakReference<MainActivity> self;
     static volatile long pausedAt = 0;
@@ -294,7 +259,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        front = true; backWatch++;
+        front = true;
         PrayerAlarm.schedule(this);
         if (pageReady) js("window.onResumeLauncher && onResumeLauncher()");
     }
@@ -647,7 +612,7 @@ public class MainActivity extends Activity {
             for (String pkg : new String[]{"io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv", "com.google.android.youtube"})
                 if (isInstalled(pkg)) { i.setPackage(pkg); break; }
             Log.i(TAG, "trailer " + ytId + " in " + i.getPackage());
-            try { startActivity(i); backToLion(i.getPackage()); return true; }
+            try { startActivity(i); return true; }
             catch (Exception e) {
                 try { startActivity(i.setPackage(null)); return true; } catch (Exception e2) { return false; }
             }
