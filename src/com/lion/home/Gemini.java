@@ -150,32 +150,50 @@ final class Gemini {
             Object[] r = null; String m = null;
             long start = System.currentTimeMillis();
             boolean busy = false;   // some model was busy/slow: a later failure is "busy", not that model's own error
-            for (int i = 0; i < ms.size(); i++) {   // refusals (429/404) take ~0.2 s, so the time budget below is the real limit
-                if (i > 0 && System.currentTimeMillis() - start > 40_000) break;   // the viewer is waiting: stop after ~40 s
-                m = ms.get(i);
-                final boolean deep = false;   // tried in 1.52.0: Flash on "high" took 23-30 s a step (a question > 1 min); better data helps more
-                long t0 = System.currentTimeMillis();
-                r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m, deep), isPro(m) || deep ? 30000 : 15000);   // Pro and deep Flash think longer
-                if ((Integer) r[0] == 400 && String.valueOf(r[1]).toLowerCase().contains("think"))      // this model doesn't take the thinking setting
-                    r = http(k, "POST", "models/" + m + ":generateContent", body, 30000);
-                String usage = "";
-                try { JSONObject u = new JSONObject((String) r[1]).optJSONObject("usageMetadata"); if (u != null) usage = " in=" + u.optInt("promptTokenCount") + " think=" + u.optInt("thoughtsTokenCount") + " out=" + u.optInt("candidatesTokenCount"); } catch (Throwable ignored) {}
-                Log.i(TAG, "gemini " + m + " " + r[0] + " " + (System.currentTimeMillis() - t0) + " ms" + usage);
-                int code = (Integer) r[0];
-                if (code == 200) {
-                    if (!isPro(m) && !m.equals(prefs(c).getString("aiModel", ""))) prefs(c).edit().putString("aiModel", m).apply();   // the Flash to start with
-                    prefs(c).edit().putString("aiLast", m).apply();      // what answered last (shown in Settings)
-                    break;
+            // Hedged: the first model gets a head start (6 s, Pro 12 s); if it hasn't answered by then, or it refuses, the next one
+            // starts too, and the first good answer wins. A Google hiccup no longer means waiting out 15 s per model in a row.
+            java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newCachedThreadPool();
+            java.util.concurrent.CompletionService<Object[]> cs = new java.util.concurrent.ExecutorCompletionService<>(ex);
+            int next = 0, running = 0;
+            String lastStarted = null;
+            try {
+                while (true) {
+                    long left = 40_000 - (System.currentTimeMillis() - start);          // the viewer is waiting: ~40 s in all
+                    if (running == 0) {
+                        if (next >= ms.size() || left <= 0) break;
+                        lastStarted = ms.get(next++); cs.submit(call(k, body, lastStarted)); running++;
+                        continue;
+                    }
+                    long head = next < ms.size() ? (isPro(lastStarted) ? 12_000 : 6_000) : left;
+                    java.util.concurrent.Future<Object[]> f = cs.poll(Math.max(1, Math.min(head, left)), java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (f == null) {                                                     // slow: start the next one alongside
+                        if (left <= 0 || next >= ms.size()) break;
+                        lastStarted = ms.get(next++); cs.submit(call(k, body, lastStarted)); running++;
+                        Log.i(TAG, "gemini slow, also asking " + lastStarted);
+                        continue;
+                    }
+                    running--;
+                    Object[] res = f.get(); String fm = (String) res[0]; Object[] fr = (Object[]) res[1];
+                    int code = (Integer) fr[0];
+                    if (code == 200) { m = fm; r = fr; break; }
+                    if (r == null || (Integer) r[0] != 200) { m = fm; r = fr; }          // remember the latest failure for the message
+                    if (!(code == -2 || code == 404 || code == 429 || code >= 500)) { if (running == 0) break; continue; }   // a real error (bad key/request)
+                    if (code == 404) {   // retired ("no longer available") or unknown: drop it for good
+                        SharedPreferences p = prefs(c); String d = p.getString("aiDead", "");
+                        if (!("," + d + ",").contains("," + fm + ",")) p.edit().putString("aiDead", d.isEmpty() ? fm : d + "," + fm).apply();
+                        Log.i(TAG, "gemini " + fm + " retired, not used again");
+                    } else { busyUntil.put(fm, System.currentTimeMillis() + (isPro(fm) && code == 429 ? 30 : 10) * 60_000L); busy = true; }   // Pro's free quota: wait longer
+                    if (isPro(fm)) proWhy = code == 429 ? "limit" : code == 404 ? (proWhy.equals("limit") ? "limit" : "none") : "busy";
+                    if (next < ms.size() && (System.currentTimeMillis() - start) < 40_000) { lastStarted = ms.get(next++); cs.submit(call(k, body, lastStarted)); running++; }   // refused: next one now
+                    else if (running == 0) break;
                 }
-                if (!(code == -2 || code == 404 || code == 429 || code >= 500)) break;   // a real error (bad key, bad request): no point trying others
-                if (code == 404) {   // retired ("no longer available") or unknown: drop it for good
-                    SharedPreferences p = prefs(c); String d = p.getString("aiDead", "");
-                    if (!("," + d + ",").contains("," + m + ",")) p.edit().putString("aiDead", d.isEmpty() ? m : d + "," + m).apply();
-                    Log.i(TAG, "gemini " + m + " retired, not used again");
-                } else { busyUntil.put(m, System.currentTimeMillis() + (isPro(m) && code == 429 ? 30 : 10) * 60_000L); busy = true; }   // Pro's free quota: wait longer
-                if (isPro(m)) proWhy = code == 429 ? "limit" : code == 404 ? (proWhy.equals("limit") ? "limit" : "none") : "busy";
+            } finally { ex.shutdownNow(); }
+            if (r != null && (Integer) r[0] == 200) {
+                if (!isPro(m) && !m.equals(prefs(c).getString("aiModel", ""))) prefs(c).edit().putString("aiModel", m).apply();   // the Flash to start with
+                prefs(c).edit().putString("aiLast", m).apply();      // what answered last (shown in Settings)
             }
-            if (r == null) return out.put("ok", false).put("error", "No Gemini model available for this key");
+            Log.i(TAG, "gemini step: " + (r != null && (Integer) r[0] == 200 ? m : "no answer") + " in " + (System.currentTimeMillis() - start) + " ms");
+            if (r == null) return out.put("ok", false).put("error", ms.isEmpty() ? "No Gemini model available for this key" : "Gemini is busy right now. Try again in a minute.");   // all still thinking at the deadline
             if ((Integer) r[0] != 200) {
                 int code = (Integer) r[0];
                 String e = busy && (code == 404 || code == -2 || code >= 500) ? "Gemini is busy right now. Try again in a minute." : why(r);
@@ -188,6 +206,20 @@ final class Gemini {
             try { out.put("ok", false).put("error", "Gemini: " + t.getMessage()); } catch (Throwable ignored) {}
             return out;
         }
+    }
+
+    /** one model's request (with its log line), for the hedged loop: returns {model, {code, body}} */
+    private static java.util.concurrent.Callable<Object[]> call(String k, String body, String m) {
+        return () -> {
+            long t0 = System.currentTimeMillis();
+            Object[] r = http(k, "POST", "models/" + m + ":generateContent", fast(body, m, false), isPro(m) ? 30000 : 15000);   // Pro thinks longer
+            if ((Integer) r[0] == 400 && String.valueOf(r[1]).toLowerCase().contains("think"))      // this model doesn't take the thinking setting
+                r = http(k, "POST", "models/" + m + ":generateContent", body, 30000);
+            String usage = "";
+            try { JSONObject u = new JSONObject((String) r[1]).optJSONObject("usageMetadata"); if (u != null) usage = " in=" + u.optInt("promptTokenCount") + " think=" + u.optInt("thoughtsTokenCount") + " out=" + u.optInt("candidatesTokenCount"); } catch (Throwable ignored) {}
+            Log.i(TAG, "gemini " + m + " " + r[0] + " " + (System.currentTimeMillis() - t0) + " ms" + usage);
+            return new Object[]{m, r};
+        };
     }
 
     /** little thinking (deep = Smart on Flash: high level / 4096 budget): the concierge's steps are simple and the viewer is waiting (Gemini 3: thinkingLevel, 2.5: a small budget) */
