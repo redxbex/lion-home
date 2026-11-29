@@ -247,6 +247,60 @@ public class MainActivity extends Activity {
 
     /** for VoiceHook: is Lion Home in front, or when did it last lose the front (the voice panel pauses it) */
     static volatile boolean front = false;
+    /** bumped when Lion comes back to the front or another trailer opens: ends a running trailerEnd() watch */
+    static volatile int trailerWatch = 0;
+
+    /**
+     * When a trailer that Lion opened plays to its end, come back to Lion as it was (TizenTube and YouTube autoplay the
+     * next video instead). Watches the app's media session (title + state) through the TV's own adb every 3 s, and knows
+     * the trailer's length from its YouTube page. The video changing or stopping counts as "ended" only near that length:
+     * leaving the trailer early (Back, Home, another video) is the viewer's choice and Lion stays out of it.
+     */
+    void trailerEnd(String pkg, String ytId) {
+        if (pkg == null) return;
+        final int my = ++trailerWatch;
+        new Thread(() -> {
+            AdbClient adb = null;
+            try {
+                int len = 0;
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://www.youtube.com/watch?v=" + ytId).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(10000); c.setRequestProperty("Accept-Language", "en");
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"lengthSeconds\":\"(\\d+)\"").matcher(AlertService.read(c.getInputStream()));
+                    if (m.find()) len = Integer.parseInt(m.group(1));
+                } catch (Throwable t) { Log.w(TAG, "trailer length: " + t); }
+                final long need = (len > 0 ? Math.max(10, len - 8) : 45) * 1000L;    // played this long = it reached the end
+                String title = null; long playing = 0, start = System.currentTimeMillis(), stoppedAt = 0;
+                Thread.sleep(2000);
+                while (my == trailerWatch && !front && System.currentTimeMillis() - start < 20 * 60_000L) {
+                    if (adb == null) adb = AdbClient.connect("127.0.0.1", ADB_PORT, AdbClient.loadOrCreateKey(getFilesDir()), "lionhome@tv", () -> {}, 5000);
+                    String out = adb.shell("dumpsys activity activities | grep -m1 topResumedActivity; dumpsys media_session | sed -n '/package=" + pkg + "/,/ownerPid=/p' | grep -E 'state=PlaybackState|description='");
+                    if (!out.contains(pkg + "/")) { Log.i(TAG, "trailer watch: " + pkg + " left the screen"); return; }
+                    java.util.regex.Matcher st = java.util.regex.Pattern.compile("state=PlaybackState \\{state=([A-Z_]+)").matcher(out);
+                    java.util.regex.Matcher de = java.util.regex.Pattern.compile("description=(.*)").matcher(out);
+                    String state = st.find() ? st.group(1) : "NONE", desc = de.find() ? de.group(1).trim() : "";
+                    if (title == null) {                                                // waiting for the trailer to start
+                        if ("PLAYING".equals(state) && !desc.isEmpty()) { title = desc; playing = System.currentTimeMillis(); Log.i(TAG, "trailer watch: playing \"" + desc + "\", " + len + " s"); }
+                        else if (System.currentTimeMillis() - start > 40_000) { Log.i(TAG, "trailer watch: never saw it play"); return; }
+                    } else {
+                        boolean other = !desc.isEmpty() && !desc.equals(title), stopped = !"PLAYING".equals(state) && !"PAUSED".equals(state) && !"BUFFERING".equals(state);
+                        if ("PLAYING".equals(state) && !other) stoppedAt = 0;
+                        else if (stopped && stoppedAt == 0) stoppedAt = System.currentTimeMillis();
+                        long played = System.currentTimeMillis() - playing;
+                        if (other || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > 5000)) {
+                            if (played >= need) {
+                                Log.i(TAG, "trailer watch: ended after " + played / 1000 + " s (" + (other ? "next video" : "stopped") + "), back to Lion");
+                                adb.shell("am start -n " + getPackageName() + "/.MainActivity");   // = HOME from another app: Lion comes back as it was
+                            } else Log.i(TAG, "trailer watch: left after " + played / 1000 + " s of " + len + ", staying out of it");
+                            return;
+                        }
+                    }
+                    Thread.sleep(3000);
+                }
+            } catch (Throwable t) { Log.w(TAG, "trailer watch: " + t); }
+            finally { if (adb != null) adb.close(); }
+        }).start();
+    }
     /** for PrayerAlarm: the page to tell when a prayer time comes and we are in front */
     static java.lang.ref.WeakReference<MainActivity> self;
     static volatile long pausedAt = 0;
@@ -259,7 +313,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        front = true;
+        front = true; trailerWatch++;
         PrayerAlarm.schedule(this);
         if (pageReady) js("window.onResumeLauncher && onResumeLauncher()");
     }
@@ -305,6 +359,10 @@ public class MainActivity extends Activity {
         // test the match alerts: adb ... --es testAlert cover|flow
         String ta = intent == null ? null : intent.getStringExtra("testAlert");
         if (ta != null) { startForegroundService(new Intent(this, AlertService.class).putExtra("test", 1000L).putExtra("look", ta)); return; }
+        // open a trailer as the Watch trailer button does, from a PC: adb ... --es testTrailer <YouTube id>
+        String tr = intent == null ? null : intent.getStringExtra("testTrailer");
+        if (tr != null) { Intent tv = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + tr)).setPackage("io.gh.reisxd.tizentube.cobalt").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            new android.os.Handler(getMainLooper()).postDelayed(() -> { try { startActivity(tv); trailerEnd(tv.getPackage(), tr); } catch (Exception e) { Log.w(TAG, "testTrailer", e); } }, 1000); return; }   // after onResume
         // set the weekly restart from a PC: adb ... --es autoReboot on|off
         String ar = intent == null ? null : intent.getStringExtra("autoReboot");
         if (ar != null) { AutoReboot.setOn(this, "on".equals(ar)); Log.i(TAG, "autoReboot " + ar); return; }
@@ -612,7 +670,7 @@ public class MainActivity extends Activity {
             for (String pkg : new String[]{"io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv", "com.google.android.youtube"})
                 if (isInstalled(pkg)) { i.setPackage(pkg); break; }
             Log.i(TAG, "trailer " + ytId + " in " + i.getPackage());
-            try { startActivity(i); return true; }
+            try { startActivity(i); trailerEnd(i.getPackage(), ytId); return true; }
             catch (Exception e) {
                 try { startActivity(i.setPackage(null)); return true; } catch (Exception e2) { return false; }
             }
