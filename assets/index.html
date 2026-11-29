@@ -1647,6 +1647,7 @@ async function loadAll(){
   const was = homeItems.map(x => x.name), same = was.length === next.length && next.every(x => was.includes(x.name));
   if (same) next = was.map(n => next.find(x => x.name === n));
   for (const k in appHero) appHero[k].at = 0;           // per-app heroes refresh on next focus
+  cont.forEach(x => { if (x.imdb && (x.src || NUVIO) === NUVIO) tasteSaw(x.imdb, x.name, x.type, x.genres, x.releaseInfo, 'cont'); });
   if (next.length) {
     homeItems = next; cacheSet(homeItems);
     if (!heroPkg) {
@@ -1664,6 +1665,37 @@ async function loadAll(){
   neWake(true);
 }
 
+// ---- the viewer's taste (pref cgTaste): w = watched {id: {n, t, g, y, at, s:'cont'|'play'}}, no = "Not for me" {id: {n, t, g, at}}
+let taste = (() => { try { const t = JSON.parse(A.getPref('cgTaste') || '{}'); return { w:t.w || {}, no:t.no || {} }; } catch(e) { return { w:{}, no:{} }; } })();
+function tasteSave(){
+  const trim = (o, n) => Object.keys(o).sort((a, b) => o[b].at - o[a].at).slice(n).forEach(k => delete o[k]);
+  trim(taste.w, 150); trim(taste.no, 100);
+  try { A.setPref('cgTaste', JSON.stringify(taste)); } catch(e) {}
+}
+function tasteSaw(id, n, t, g, y, src){
+  if (!/^tt\d+/.test(id || '')) return;
+  const o = taste.w[id], gs = (Array.isArray(g) ? g : String(g || '').split(/\s*[,/]\s*/)).filter(Boolean).slice(0, 3);
+  if (o && Date.now() - o.at < 864e5 && (o.g || []).length) return;         // known and fresh: no write
+  taste.w[id] = { n:n || (o && o.n) || '', t:t === 'series' ? 'series' : 'movie', g:gs.length ? gs : (o && o.g) || [], y:String(y || (o && o.y) || '').slice(0, 4), at:Date.now(), s:src || (o && o.s) || 'cont' };
+  tasteSave();
+}
+function tasteNo(p){
+  taste.no[p.id] = { n:p.name || '', t:p.type || 'movie', g:(p.genres || []).slice(0, 2).join('/'), at:Date.now() };
+  tasteSave();
+}
+// a short summary for the model: genres they watch most, recent titles, and the ones they turned down
+function tasteText(){
+  const w = Object.entries(taste.w).sort((a, b) => b[1].at - a[1].at), no = Object.entries(taste.no).sort((a, b) => b[1].at - a[1].at);
+  if (!w.length && !no.length) return '';
+  const cnt = {}; w.forEach(([, x]) => (x.g || []).forEach(g => cnt[g] = (cnt[g] || 0) + 1));
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, n]) => `${g} (${n})`).join(', ');
+  const films = w.filter(([, x]) => x.t === 'movie').length, shows = w.length - films;
+  let t = `\nViewer's taste, from what they watched on Nuvio (${films} films, ${shows} series):`;
+  if (top) t += `\n- Genres they watch most: ${top}.`;
+  if (w.length) t += `\n- Recently watched (most recent first): ${w.slice(0, 25).map(([id, x]) => `${x.n}${x.y ? ' (' + x.y + ')' : ''} ${id}`).join('; ')}.`;
+  if (no.length) t += `\n- They said "Not for me" to: ${no.slice(0, 40).map(([id, x]) => `${x.n}${x.g ? ' [' + x.g + ']' : ''} ${id}`).join('; ')}. Never pick these again; if several share a genre or style, avoid that too unless asked.`;
+  return t + '\n';
+}
 // ---------- per-app hero: the highlighted dock app takes over the whole screen
 let homeItems = [], heroPkg = '';        // heroPkg '' = the home hero
 const appHero = {};                      // pkg -> { items, at }
@@ -3944,6 +3976,8 @@ function lsSecDef(id){
       { t:'Thinking', s:lsAiModeSub(), v:(A.getPref('aiMode') === 'smart' ? 'Smart' : 'Fast') + '  ›', act:() => A.setPref('aiMode', A.getPref('aiMode') === 'smart' ? '' : 'smart') },
       { t:aiOn() ? 'Change the key' : 'Add your key', s:'Paste it in the “AI concierge” card on your phone', v:'Phone  ›', act:lsToPhone },
       { t:'Ask from your phone', s:'Type or speak in the “Ask Lion” box, in Darija too', v:'Phone  ›', act:lsToPhone },
+      { t:'Your taste', s:`Learned from ${Object.keys(taste.w).length} titles you watched; ${Object.keys(taste.no).length} marked “Not for me”`, v:'Forget  ›',
+        act:() => { taste = { w:{}, no:{} }; tasteSave(); toast('Lion forgot your taste. It learns again from what you watch', 4000); } },
     ] });
   if (id === 'music') {
     const np = A.getPref('npOn') !== 'off', lis = typeof A.canListen === 'function' ? A.canListen() : true, rows = [];
@@ -4420,6 +4454,7 @@ How to work:
 - Be quick: the viewer is waiting. Aim to finish in 2 or 3 turns (discover can be called together with note_request in the first turn). Use your own knowledge of films and series to think of 5 to 8 strong candidates that fit mood, language, country, era and length, and look them all up in ONE search_catalog call (it returns runtime, genres and country for the best match). Use get_details only when you still need facts. Don't state a runtime, language or genre you have not checked or don't know.
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
+- Taste: the request comes with what the viewer watched and what they turned down. For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
 - The catalogue doesn't record the spoken language: judge it from your knowledge of the title and its country.
 - Hard limits (like "under 90 minutes") must really hold for every pick, alternatives included; a pick that breaks one needs it said in note. If nothing fits every condition, show the closest titles and say so plainly in note, e.g. "Nothing dark in Arabic under 90 min, these are the closest".
 - When it fits, prefer what is in my_titles (e.g. "continue my show"). Don't pick a film they have already finished.
@@ -4582,7 +4617,9 @@ async function cgTool(name, a){
     }
     if (name === 'show_picks') {
       const ps = [];
-      for (const p of (a.picks || []).slice(0, 3)) {
+      const turned = (a.picks || []).filter(p => p.source !== 'youtube' && taste.no[p.id]).map(p => p.id);
+      if (turned.length && turned.length === (a.picks || []).length) return { error:`The viewer said "Not for me" to ${turned.join(', ')}. Pick other titles.` };
+      for (const p of (a.picks || []).filter(p => p.source === 'youtube' || !taste.no[p.id]).slice(0, 3)) {
         if (p.source === 'youtube') {
           const v = cg.yt[p.id]; if (!v) continue;
           ps.push({ yt:true, id:p.id, name:cleanTitle(v.title), meta:[v.ch, v.len].filter(Boolean).join(' · '), reason:p.reason || '',
@@ -4592,7 +4629,7 @@ async function cgTool(name, a){
           if (!m) { t = t === 'series' ? 'movie' : 'series'; m = await cinemeta(t, p.id); }
           if (!m) continue;
           const g = (m.genres || m.genre || []).slice(0, 2).join(' / ');
-          ps.push({ id:m.id, type:t, name:m.name, poster:m.poster, background:m.background || m.poster, logo:m.logo, reason:p.reason || '',
+          ps.push({ id:m.id, type:t, name:m.name, genres:m.genres || m.genre || [], year:m.releaseInfo || m.year || '', poster:m.poster, background:m.background || m.poster, logo:m.logo, reason:p.reason || '',
             runtime:m.runtime || '', meta:[m.releaseInfo || m.year, t === 'series' ? 'Series' : m.runtime, g, String(m.country || '').split(',')[0], m.imdbRating ? '★ ' + m.imdbRating : ''].filter(Boolean).join(' · ') });
         }
       }
@@ -4628,7 +4665,7 @@ async function cgRun(q){
   const my = ++cg.seq; cg.done = false; cg.t0 = Date.now();
   const hasNuvio = A.hasApp(NUVIO);
   const ctx = `Today is ${new Date().toDateString()}. ${hasNuvio ? '' : 'Nuvio is not installed on this TV, so only YouTube can play. '}`;
-  const contents = [{ role:'user', parts:[{ text:ctx + '\nRequest: ' + q }] }];
+  const contents = [{ role:'user', parts:[{ text:ctx + tasteText() + '\nRequest: ' + q }] }];
   for (let turn = 0; turn < 12; turn++) {
     const r = await aiCall({ systemInstruction:{ parts:[{ text:cgSys() }] }, contents, tools:[{ functionDeclarations:CG_TOOLS }], toolConfig:{ functionCallingConfig:{ mode:'ANY' } } });
     if (my !== cg.seq || !cg.open) return;
@@ -4714,6 +4751,7 @@ function cgBtns(){
     if (COVER) { if (!p.yt) b.push(['More like this', () => cgAsk(`More like "${p.name}" (${p.id}). Original request: ${cg.q0}`, `More like ${p.name}`)]); }
     else if (CAT) { if (!p.yt && p.id) b.push([mlHas(p.id) ? '✓ In My List' : '+ My List', () => { ctCgList(p); }]); }
     else if (cg.picks.length > 1) b.push(['Next pick', () => { cg.pi = (cg.pi + 1) % cg.picks.length; cgRender(); }]);
+    if (!p.yt && p.id) b.push(['Not for me', cgNotForMe]);
     b.push(['Ask again', cgStart]);
     return b;
   }
@@ -4721,8 +4759,19 @@ function cgBtns(){
   if (cg.phase === 'say') return [['Ask again', cgStart], ['Close', cgClose]];
   return [];
 }
+// "Not for me": remembered (never picked again, and its kind counts against), the next pick takes its place
+function cgNotForMe(){
+  const p = cg.picks[cg.pi]; if (!p || p.yt) return;
+  tasteNo(p);
+  cg.picks.splice(cg.pi, 1);
+  if (!cg.picks.length) { toast(`Got it: no more “${p.name}”. Ask again for new ideas`, 4000); cgStart(); return; }
+  cg.pi = Math.min(cg.pi, cg.picks.length - 1); cg.bi = 0;
+  toast(`Got it: Lion won’t suggest “${p.name}” again`, 3500);
+  cgRender();
+}
 function cgPlay(){
   const p = cg.picks[cg.pi]; if (!p) return;
+  if (!p.yt) tasteSaw(p.id, p.name, p.type, p.genres, p.year, 'play');
   if (p.yt) { cgClose(); mdPlay({ url:'https://youtu.be/' + p.id }); return; }
   if (!A.hasApp(NUVIO)) { toast('Nuvio is not installed'); return; }
   const cont = (homeItems || []).find(x => x.cont && x.imdb === p.id && (x.src || NUVIO) === NUVIO);

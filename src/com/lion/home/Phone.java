@@ -54,7 +54,7 @@ final class Phone {
     private static final String TAG = "LionPhone";
     static final int PORT = 8765;
     /** Settings that belong to the person (copied between TVs, editable from the phone). */
-    static final String[] SYNC = {"dock", "style", "favTeams", "tickPos", "alertsOn", "heroSrc", "hlKey", "hlKey2", "todLook", "ctDark", "prayOn", "prayCity", "aiKey", "aiLang", "aiMode"};
+    static final String[] SYNC = {"dock", "style", "favTeams", "tickPos", "alertsOn", "heroSrc", "hlKey", "hlKey2", "todLook", "ctDark", "prayOn", "prayCity", "aiKey", "aiLang", "aiMode", "cgTaste"};
 
     private static Phone inst;
     private final Context ctx;
