@@ -3993,6 +3993,7 @@ function lsSecDef(id){
       { t:'Thinking', s:lsAiModeSub(), v:(A.getPref('aiMode') === 'smart' ? 'Smart' : 'Fast') + '  ›', act:() => A.setPref('aiMode', A.getPref('aiMode') === 'smart' ? '' : 'smart') },
       { t:aiOn() ? 'Change the key' : 'Add your key', s:'Paste it in the “AI concierge” card on your phone', v:'Phone  ›', act:lsToPhone },
       { t:'Ask from your phone', s:'Type or speak in the “Ask Lion” box, in Darija too', v:'Phone  ›', act:lsToPhone },
+      { t:'Worldwide films (TMDB)', s:tmdbKey() ? 'On: better Arabic, Moroccan, Turkish and other films and series. This product uses the TMDB API but is not endorsed or certified by TMDB.' : 'Add a free TMDB key in the “AI concierge” card on your phone for better Arabic and world films', v:(tmdbKey() ? 'On' : 'Phone') + '  ›', act:lsToPhone },
       { t:'Your taste', s:`Learned from ${Object.keys(taste.w).length} titles you watched; ${Object.keys(taste.no).length} marked “Not for me”` + lsMpLine(), v:'Forget  ›',
         act:() => { taste = { w:{}, no:{} }; tasteSave(); toast('Lion forgot your taste. It learns again from what you watch', 4000); } },
     ] });
@@ -4472,6 +4473,7 @@ How to work:
 - For "best", "top", "popular", "good", "new", "recent" or a year, call discover first (with the genre that fits) and pick from its list: never from memory alone, your knowledge of recent years is thin.
 - Quality: unless the viewer asks for something obscure or "so bad it's good", every pick should be well rated (IMDb 7.0 or more, never under 6.5) and reasonably known (popularity rank in discover, or a title you know is widely seen). If you searched titles from memory, check their imdbRating before choosing; mention the rating in the reason when it helps (e.g. "IMDb 7.5").
 - Taste: the request comes with what the viewer watched and what they turned down, and, when connected, their Movie Paradise ratings, history and watchlist (their own ratings matter most). For open requests ("something for tonight", "a good film") lean towards the genres, countries and kinds they watch most, and explain the link in the reason when there is one (e.g. "Like Peaky Blinders: British crime"). The request's own conditions always come first. Don't pick a title they already watched, unless they ask to continue or rewatch it; never pick one they said "Not for me" to.
+- Language or country ("Arabic", "Egyptian", "Moroccan", "Turkish series", "Korean", "Bollywood"…): when tmdb_discover is available, call it first with language and/or country (and genre/year); it knows the real original language. Prefer titles with enough votes.
 - The catalogue doesn't record the spoken language: judge it from your knowledge of the title and its country.
 - Hard limits (like "under 90 minutes") must really hold for every pick, alternatives included; a pick that breaks one needs it said in note. If nothing fits every condition, show the closest titles and say so plainly in note, e.g. "Nothing dark in Arabic under 90 min, these are the closest".
 - When it fits, prefer what is in my_titles (e.g. "continue my show"). Don't pick a film they have already finished.
@@ -4499,6 +4501,11 @@ const CG_TOOLS = [
   { name:'discover', description:"Real lists from IMDb data: the most popular titles of a year (optionally one genre), or of a genre across all years. Each with IMDb id, name, year, IMDb rating, genres and popularity rank (1 = most watched). Use it for 'best', 'top', 'popular', 'new', 'recent' or a year, and whenever you are unsure what is good lately: your own memory of recent releases is weak.",
     parameters:{ type:'object', properties:{ type:{ type:'string', enum:['movie', 'series'] }, year:{ type:'integer', description:'e.g. 2025; leave out for all years' },
       genre:{ type:'string', enum:['Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'] } }, required:['type'] } },
+  { name:'tmdb_discover', description:"TMDB's worldwide database, best for a language or country (Arabic, Egyptian, Moroccan, Turkish, Korean, Indian, French…) and for real vote-backed ratings. Filters by original language, country of origin, genre and year; returns titles with IMDb id, English and original name, year, TMDB rating and vote count, language, countries and a short plot. Use it whenever the request names a language, a country or a region.",
+    parameters:{ type:'object', properties:{ type:{ type:'string', enum:['movie', 'series'] },
+      language:{ type:'string', description:'original language, ISO 639-1: ar, fr, tr, ko, hi, es, en…' }, country:{ type:'string', description:'country of origin, ISO 3166-1: MA, EG, TR, KR, IN, FR…' },
+      genre:{ type:'string', enum:['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western'] },
+      year:{ type:'integer' }, sort:{ type:'string', enum:['popular', 'rating'], description:'popular (default) or best rated' } }, required:['type'] } },
   { name:'get_details', description:'Full facts about up to 6 titles at once: runtime, genres, country, director, cast, rating, plot, seasons.',
     parameters:{ type:'object', properties:{ ids:{ type:'array', items:{ type:'string' }, description:'IMDb ids, tt…' }, type:{ type:'string', enum:['movie', 'series'] } }, required:['ids', 'type'] } },
   { name:'my_titles', description:"The viewer's Continue watching (with season, episode and progress) and My List.", parameters:{ type:'object', properties:{} } },
@@ -4518,6 +4525,45 @@ const CG_TOOLS = [
 ];
 
 // ---- tools
+// ---- TMDB (pref tmdbKey, pasted on the phone page): worldwide discover by language / country, with IMDb ids for Nuvio.
+// A v4 read token (eyJ…) goes in the Authorization header, a v3 key as ?api_key=. Results kept 6 hours.
+const tmdbKey = () => { try { return (A.getPref('tmdbKey') || '').trim(); } catch(e) { return ''; } };
+const tmdbCache = {};
+async function tmdbGet(path, q){
+  const k = tmdbKey(); if (!k) throw new Error('no TMDB key');
+  const v4 = /^eyJ/.test(k), qs = new URLSearchParams({ ...(q || {}), ...(v4 ? {} : { api_key:k }) }).toString();
+  const u = `https://api.themoviedb.org/3/${path}${qs ? '?' + qs : ''}`, c = tmdbCache[u];
+  if (c && Date.now() - c.at < 6 * 36e5) return c.j;
+  const r = await Promise.race([fetch(u, { headers: v4 ? { Authorization:'Bearer ' + k, Accept:'application/json' } : { Accept:'application/json' } }),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+  if (!r.ok) throw new Error('TMDB ' + r.status);
+  const j = await r.json(); tmdbCache[u] = { at:Date.now(), j }; return j;
+}
+// genre names -> TMDB ids (films and series use different lists; a series genre that doesn't exist is left out)
+const TMDB_G = { movie:{ Action:28, Adventure:12, Animation:16, Comedy:35, Crime:80, Documentary:99, Drama:18, Family:10751, Fantasy:14, History:36, Horror:27, Music:10402, Mystery:9648, Romance:10749, 'Sci-Fi':878, Thriller:53, War:10752, Western:37 },
+  tv:{ Action:10759, Adventure:10759, Animation:16, Comedy:35, Crime:80, Documentary:99, Drama:18, Family:10751, Fantasy:10765, 'Sci-Fi':10765, Mystery:9648, War:10768, History:10768, Western:37 } };
+async function tmdbDiscover(a){
+  const tv = a.type === 'series', kind = tv ? 'tv' : 'movie', q = { language:'en-US', include_adult:'false', page:'1' };
+  if (a.language) q.with_original_language = String(a.language).toLowerCase().slice(0, 2);
+  if (a.country) q.with_origin_country = String(a.country).toUpperCase().slice(0, 2);
+  const g = a.genre && TMDB_G[kind][a.genre]; if (g) q.with_genres = String(g);
+  if (+a.year) q[tv ? 'first_air_date_year' : 'primary_release_year'] = String(+a.year);
+  const small = !!(q.with_original_language && q.with_original_language !== 'en') || !!q.with_origin_country;
+  q['vote_count.gte'] = a.sort === 'rating' ? (small ? '30' : '300') : (small ? '5' : '50');   // enough votes that a rating means something
+  q.sort_by = a.sort === 'rating' ? 'vote_average.desc' : 'popularity.desc';
+  let res = [];
+  try { const [p1, p2] = await Promise.all([tmdbGet('discover/' + kind, q), tmdbGet('discover/' + kind, { ...q, page:'2' })]); res = [...(p1.results || []), ...(p2.results || [])]; }
+  catch(e) { return { error:String(e.message || e) }; }
+  // Nuvio plays by IMDb id: look them up for the first 16
+  const out = (await Promise.all(res.slice(0, 16).map(async x => {
+    let imdb = ''; try { imdb = (await tmdbGet(`${kind}/${x.id}/external_ids`)).imdb_id || ''; } catch(e) {}
+    return { id:imdb, name:x.title || x.name, original_name:x.original_title || x.original_name, year:String(x.release_date || x.first_air_date || '').slice(0, 4),
+      tmdb_rating:Math.round((x.vote_average || 0) * 10) / 10, votes:x.vote_count || 0, language:x.original_language, countries:x.origin_country || [],
+      plot:String(x.overview || '').slice(0, 160) };
+  }))).filter(x => /^tt\d+/.test(x.id));
+  return { type:tv ? 'series' : 'movie', filters:{ language:q.with_original_language || 'any', country:q.with_origin_country || 'any', genre:g ? a.genre : 'any', year:+a.year || 'any' }, count:out.length, titles:out,
+    note:out.length ? '' : 'Nothing with an IMDb id for these filters: loosen one (year, genre) or try discover / search_catalog.' };
+}
 // Cinemeta's ready-made lists (popularity order): 'top' by genre, 'year' by year; kept 6 hours
 const cgLists = {};
 async function cgList(t, cat, genre, skip){
@@ -4554,6 +4600,12 @@ async function cgTool(name, a){
       }));
       cgStep('cat', 'Searched Nuvio’s catalogue', false, n, 'titles');
       return { type:t, results:out };
+    }
+    if (name === 'tmdb_discover') {
+      cgStep('tmdb', 'Searching TMDB worldwide', true);
+      const r = await tmdbDiscover(a);
+      cgStep('tmdb', 'Searched TMDB worldwide', false, (r.titles || []).length, 'titles');
+      return r;
     }
     if (name === 'discover') {
       cgStep('disc', 'Looking at what’s popular and well rated', true);
@@ -4684,7 +4736,7 @@ async function cgRun(q){
   const ctx = `Today is ${new Date().toDateString()}. ${hasNuvio ? '' : 'Nuvio is not installed on this TV, so only YouTube can play. '}`;
   const contents = [{ role:'user', parts:[{ text:ctx + tasteText() + '\nRequest: ' + q }] }];
   for (let turn = 0; turn < 12; turn++) {
-    const r = await aiCall({ systemInstruction:{ parts:[{ text:cgSys() }] }, contents, tools:[{ functionDeclarations:CG_TOOLS }], toolConfig:{ functionCallingConfig:{ mode:'ANY' } } });
+    const r = await aiCall({ systemInstruction:{ parts:[{ text:cgSys() }] }, contents, tools:[{ functionDeclarations:tmdbKey() ? CG_TOOLS : CG_TOOLS.filter(t => t.name !== 'tmdb_discover') }], toolConfig:{ functionCallingConfig:{ mode:'ANY' } } });
     if (my !== cg.seq || !cg.open) return;
     if (!r.ok) { cgSay(r.error); return; }
     cg.model = r.model || ''; cg.pro = r.pro || '';
