@@ -58,13 +58,16 @@ public class MainActivity extends Activity {
     static final class HlResult { int code; String rem = ""; String body = ""; }
 
     /**
-     * One Highlightly request with a backup key: the main key (pref hlKey, else the built-in one) until it runs out of
-     * requests, then pref hlKey2. Back to the main key each new (UTC) day, when the free plans' counts reset.
+     * One Highlightly request with a backup key: the main key (pref hlKey, pasted on the phone page; a private build may
+     * carry one in keys.properties) until it runs out of requests, then pref hlKey2. No key at all: answered at once
+     * with code 0 (FotMob is the main football source; Highlightly is only its fallback). Back to the main key each new (UTC) day, when the free plans' counts reset.
      */
     static HlResult hlRequest(android.content.Context ctx, String path, int readTimeout) {
         android.content.SharedPreferences p = ctx.getSharedPreferences("lion", MODE_PRIVATE);
         String k1 = p.getString("hlKey", "").trim(); if (k1.isEmpty()) k1 = HL_KEY;
         String k2 = p.getString("hlKey2", "").trim();
+        if (k1.isEmpty()) { k1 = k2; k2 = ""; }
+        if (k1.isEmpty()) { HlResult none = new HlResult(); none.code = 0; none.body = "no Highlightly key"; return none; }
         String[] keys = k2.isEmpty() || k2.equals(k1) ? new String[]{k1} : new String[]{k1, k2};
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
         f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
@@ -155,7 +158,7 @@ public class MainActivity extends Activity {
         }
         return out;
     }
-    static final String HL_KEY = Keys.HL;   // from keys.properties (not in the repo), written by build.sh
+    static final String HL_KEY = Keys.HL;   // empty in release builds: the key is pasted on the phone page (release APKs are public)
     private static final String PERM = "android.permission.READ_TV_LISTINGS";
     /** Packages that grab the Home button away from us on Google TV. */
     // home apps that win over the user's choice: Google TV's launcherx + setupwraith, and on older Android TV (9, e.g. Mi Box S)

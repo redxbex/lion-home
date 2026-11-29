@@ -189,7 +189,7 @@
       <h2>Football data key</h2>
       <p class="sub" id="keySub">Highlightly key.</p>
       <input id="hlKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Highlightly key">
-      <div class="flex mt"><button class="sm pri" id="keySave">Save key</button><button class="sm" id="keyReset">Use the built-in key</button></div>
+      <div class="flex mt"><button class="sm pri" id="keySave">Save key</button><button class="sm" id="keyReset">Remove key</button></div>
       <p class="sub mt" id="key2Sub">Backup key: used when the main key runs out of requests for the day.</p>
       <input id="hlKey2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a second Highlightly key">
       <div class="flex mt"><button class="sm pri" id="key2Save">Save backup key</button><button class="sm" id="key2Del">Remove backup key</button></div>
@@ -470,12 +470,15 @@ $('mpDel').onclick = async () => { await set({ mpToken:'' }, 'Movie Paradise dis
 function renderKey(){
   const k = S.settings.hlKey || '';
   const k2 = S.settings.hlKey2 || '';
-  $('keySub').textContent = (k ? `Your own key (…${k.slice(-4)}).` : 'The built-in free key.') + (S.hlRem >= 0 ? ` ${S.hlRem} of ${k2 ? 200 : 100} requests left today.` : '');
+  $('keySub').textContent = (k ? `Your key (…${k.slice(-4)}).` : S.hlBuiltIn ? 'The key built into this version.'
+      : 'No key yet: scores and schedules still come from FotMob, but the backup source is off. Get a free key at highlightly.net (football API) and paste it here; it is shared with your other TVs when you send settings.')
+    + ((k || S.hlBuiltIn) && S.hlRem >= 0 ? ` ${S.hlRem} of ${k2 ? 200 : 100} requests left today.` : '');
+  $('keyReset').style.display = k ? '' : 'none';
   $('key2Sub').textContent = k2 ? `Backup key …${k2.slice(-4)}: used when the main key runs out of requests for the day.` : 'Backup key: used when the main key runs out of requests for the day.';
   $('hlKey').value = ''; $('hlKey2').value = '';
 }
 $('keySave').onclick = async () => { const k = $('hlKey').value.trim(); if (!/^[0-9a-f-]{20,}$/i.test(k)) return toast('That does not look like a key'); await set({ hlKey:k }, 'Key saved'); renderKey(); };
-$('keyReset').onclick = async () => { await set({ hlKey:'' }, 'Using the built-in key'); renderKey(); };
+$('keyReset').onclick = async () => { await set({ hlKey:'' }, 'Key removed'); renderKey(); };
 $('key2Save').onclick = async () => { const k = $('hlKey2').value.trim(); if (!/^[0-9a-f-]{20,}$/i.test(k)) return toast('That does not look like a key'); await set({ hlKey2:k }, 'Backup key saved'); renderKey(); };
 $('key2Del').onclick = async () => { await set({ hlKey2:'' }, 'Backup key removed'); renderKey(); };
 

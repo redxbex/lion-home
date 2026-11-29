@@ -10,11 +10,9 @@ No Gradle: `build.sh` runs aapt2, javac, d8, zipalign and apksigner from the And
 ./build.sh            # -> build/lion-home.apk
 ```
 
-Optional `keys.properties` (not in the repo):
-
-```
-HL_KEY=<Highlightly football API key>
-```
+API keys are not built into release APKs (they are public): the Gemini, TMDB, Highlightly and Movie Paradise keys are
+pasted on each TV's phone page (open it from Settings on the TV) and shared between TVs with "Send settings".
+A private build can still carry a Highlightly key in `keys.properties` (not in the repo): `HL_KEY=...`.
 
 The first build creates `lion.keystore`. Keep it safe and out of git: a TV only installs updates signed with the key it was first installed with.
 

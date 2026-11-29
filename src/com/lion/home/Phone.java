@@ -661,6 +661,7 @@ final class Phone {
         String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
         s.put("hlRem", today.equals(prefs().getString("hlRemDay", "")) ? prefs().getInt("hlRem", -1) : -1);   // only today's count means anything
         s.put("keyIsDefault", prefs().getString("hlKey", "").isEmpty());
+        s.put("hlBuiltIn", !MainActivity.HL_KEY.isEmpty());
         s.put("canOverlay", Settings.canDrawOverlays(ctx));
         s.put("prayer", PrayerAlarm.json(ctx));
         s.put("aiModel", prefs().getString("aiModel", ""));

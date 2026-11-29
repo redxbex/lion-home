@@ -6,4 +6,4 @@ build/
 lion.keystore
 *.keystore
 *.jks
-keys.properties
+keys*.properties
