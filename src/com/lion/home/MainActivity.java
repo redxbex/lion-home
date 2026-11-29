@@ -605,11 +605,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public long wokeAt() { return Math.max(AutoReboot.screenOnAt, STARTED_AT); }
 
-        /** Plays a YouTube trailer, in the YouTube app when it's there. */
+        /** Plays a YouTube trailer: in TizenTube when it's installed, else in the YouTube app, else whatever opens YouTube links. */
         @JavascriptInterface
         public boolean openTrailer(String ytId) {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + ytId)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (isInstalled("com.google.android.youtube.tv")) i.setPackage("com.google.android.youtube.tv");
+            for (String pkg : new String[]{"io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv", "com.google.android.youtube"})
+                if (isInstalled(pkg)) { i.setPackage(pkg); break; }
+            Log.i(TAG, "trailer " + ytId + " in " + i.getPackage());
             try { startActivity(i); return true; }
             catch (Exception e) {
                 try { startActivity(i.setPackage(null)); return true; } catch (Exception e2) { return false; }

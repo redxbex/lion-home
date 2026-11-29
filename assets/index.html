@@ -4728,7 +4728,7 @@ async function cgTool(name, a){
           if (!m) continue;
           const g = (m.genres || m.genre || []).slice(0, 2).join(' / ');
           ps.push({ id:m.id, type:t, name:m.name, genres:m.genres || m.genre || [], year:m.releaseInfo || m.year || '', poster:m.poster, background:m.background || m.poster, logo:m.logo, reason:p.reason || '',
-            runtime:m.runtime || '', meta:[m.releaseInfo || m.year, t === 'series' ? 'Series' : m.runtime, g, String(m.country || '').split(',')[0], m.imdbRating ? '★ ' + m.imdbRating : ''].filter(Boolean).join(' · ') });
+            runtime:m.runtime || '', trailer:trailerOf(m), meta:[m.releaseInfo || m.year, t === 'series' ? 'Series' : m.runtime, g, String(m.country || '').split(',')[0], m.imdbRating ? '★ ' + m.imdbRating : ''].filter(Boolean).join(' · ') });
         }
       }
       if (!ps.length) return { error:'None of those ids could be found. Use ids from search_catalog or youtube_search results.' };
@@ -4863,6 +4863,7 @@ function cgBtns(){
     if (COVER) { if (!p.yt) b.push(['More like this', () => cgAsk(`More like "${p.name}" (${p.id}). Original request: ${cg.q0}`, `More like ${p.name}`)]); }
     else if (CAT) { if (!p.yt && p.id) b.push([mlHas(p.id) ? '✓ In My List' : '+ My List', () => { ctCgList(p); }]); }
     else if (cg.picks.length > 1) b.push(['Next pick', () => { cg.pi = (cg.pi + 1) % cg.picks.length; cgRender(); }]);
+    if (!p.yt && p.id) b.push(['Trailer', cgTrailer]);
     if (!p.yt && p.id) b.push(['Not for me', cgNotForMe]);
     b.push(['Ask again', cgStart]);
     return b;
@@ -4880,6 +4881,27 @@ function cgNotForMe(){
   cg.pi = Math.min(cg.pi, cg.picks.length - 1); cg.bi = 0;
   toast(`Got it: Lion won’t suggest “${p.name}” again`, 3500);
   cgRender();
+}
+async function cgTrailer(){
+  const p = cg.picks[cg.pi]; if (!p) return;
+  let id = p.trailer || '';
+  if (!id && tmdbKey()) try {
+    const f = await tmdbGet('find/' + p.id, { external_source:'imdb_id' }), x = (f.movie_results || [])[0] || (f.tv_results || [])[0];
+    if (x) {
+      const kind = (f.movie_results || [])[0] ? 'movie' : 'tv';
+      const v = ((await tmdbGet(`${kind}/${x.id}/videos`, { include_video_language:'en,ar,fr,null' })).results || []).filter(v => v.site === 'YouTube');
+      const best = v.find(v => v.type === 'Trailer' && v.official) || v.find(v => v.type === 'Trailer') || v.find(v => v.type === 'Teaser') || v[0];
+      if (best) id = best.key;
+    }
+  } catch(e) {}
+  if (!id) try {
+    const r = (await ytAll(`${p.name} ${String(p.year || '').slice(0, 4)} official trailer`)).filter(x => x.id && !x.live);
+    if (r && r[0] && r[0].id) id = r[0].id;
+  } catch(e) {}
+  if (!id) { toast(`No trailer found for ${p.name}`); return; }
+  p.trailer = id;
+  A.log(`ask: trailer for ${p.id} -> ${id}`);
+  if (!A.openTrailer(id)) toast(`Couldn't open the trailer`);
 }
 function cgPlay(){
   const p = cg.picks[cg.pi]; if (!p) return;
