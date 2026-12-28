@@ -687,24 +687,20 @@ final class Phone {
             }
             return out;
         }
-        // FotMob search first (free, finds partial names); Highlightly only if FotMob doesn't answer
-        MainActivity.FmResult f = MainActivity.fmRequest("search/suggest?lang=en&term=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"), 15000);
-        if (f.code == 200) try {
-            JSONArray groups = new JSONArray(f.body);
-            for (int g = 0; g < groups.length(); g++) {
-                JSONArray sug = groups.getJSONObject(g).optJSONArray("suggestions");
-                for (int i = 0; sug != null && i < sug.length() && out.length() < 20; i++) {
-                    JSONObject t = sug.optJSONObject(i);
-                    if (t == null || !"team".equals(t.optString("type"))) continue;
-                    String name = t.optString("name"), lg = t.optString("leagueName", "");
-                    if ((name + " " + lg).matches("(?i).*(\\b(women|womens|ladies|femenin\\w*|f[eé]minin\\w*|frauen|damen|wfc|vrouwen|kvinner)\\b|\\(w\\)).*")) continue;
-                    String id = t.optString("id");
-                    out.put(new JSONObject().put("id", "f" + id).put("name", name).put("logo", "https://images.fotmob.com/image_resources/logo/teamlogo/" + id + ".png")
-                            .put("lg", lg.isEmpty() ? "Club" : lg));
-                }
-            }
-            return out;
-        } catch (Exception e) { Log.w(TAG, "fotmob search", e); }
+        // ESPN's search first (free, finds partial names); Highlightly if ESPN doesn't answer or doesn't know the team
+        MainActivity.EsResult f = MainActivity.esRequest("common/v3/search?type=team&sport=soccer&limit=30&query=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"),
+                new java.util.HashSet<>(java.util.Arrays.asList("items", "id", "displayName", "defaultLeagueSlug")), 15000);
+        JSONArray found = f.json instanceof JSONObject ? ((JSONObject) f.json).optJSONArray("items") : null;
+        for (int i = 0; found != null && i < found.length() && out.length() < 20; i++) {
+            JSONObject t = found.optJSONObject(i);
+            String name = t == null ? "" : t.optString("displayName"), lg = t == null ? "" : t.optString("defaultLeagueSlug");
+            // men's first teams only: ESPN's women's leagues have a "w" in their address (eng.w.1, uefa.wchampions)
+            if (name.isEmpty() || !norm(name).contains(n) || lg.matches(".*(\\.w\\.|\\.w[a-z]*(champions|world|cup|euro|cq)|\\.w$|nwsl|women|femenin|reina|shebelieves|ncaa|youth|u1\\d|u2\\d).*") || name.matches(".*\\bU\\d\\d\\b.*")) continue;
+            String id = t.optString("id");
+            out.put(new JSONObject().put("id", "e" + id).put("name", name).put("logo", "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/" + id + ".png&w=200&h=200")
+                    .put("lg", lg.startsWith("fifa.") || lg.startsWith("caf.nations") || lg.startsWith("uefa.nations") ? "National team" : "Club"));
+        }
+        if (out.length() > 0) return out;
         MainActivity.HlResult r = MainActivity.hlRequest(ctx, "teams?limit=20&name=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"), 20000);
         JSONArray data = r.code == 200 ? new JSONObject(r.body).optJSONArray("data") : new JSONArray();
         for (int i = 0; data != null && i < data.length(); i++) {

@@ -66,7 +66,7 @@ function ctPeek(i){
 { const F = slFrSet; slFrSet = function(id){ F(id); if (CAT && SL.clip && items[h] && slVid(items[h]) === id) ctPic(slFrame(items[h])); }; }
 // Light (default) or Dark (pref ctDark = '1'): only colours change, set once on #stage
 const ctDark = () => { try { return A.getPref('ctDark') === '1'; } catch(e) { return false; } };
-function ctTheme(){ $('stage').classList.toggle('ctd', ctDark()); }
+function ctTheme(){ $('stage').classList.toggle('ctd', NITE || ctDark()); }
 function ctDarkToggle(){ try { A.setPref('ctDark', ctDark() ? '' : '1'); } catch(e) {} ctTheme(); }
 try { ctTheme(); } catch(e) {}   // again from the main script, once the TV bridge is ready
 // ---------- Search (mockups-v2/nh7.html?v=c, "S3 Entry"): the chosen result framed with its entry, the keys on the right, every result as the index.
@@ -226,7 +226,7 @@ function ctPEl(){ let p = $('ctP'); if (!p) { $('slv').insertAdjacentHTML('befor
 function ctPanCtx(){ const g = TD ? td.list[td.i] : null, m = (md.panel && md.panel.m) || (g ? g.m : md.fx[md.li]); return { g, m }; }
 const ctZn = (st, p) => { const z = stZone(st, p); return z ? ST_ZN[z] : ''; };
 function ctTRow(r, me, i){
-  return `<div class="r${me ? ' me' : ''}" data-i="${i}"><i>${pad(r.p)}</i><img src="${esc(r.logo)}" alt=""><span>${esc(r.n)}</span><em>${r.g}</em><em>${stGd(r.gd)}</em><b>${r.pts}</b></div>`;
+  return `<div class="r${me ? ' me' : ''}" data-i="${i}"><i>${pad(r.p)}</i><img src="${esc(r.logo + (me && (NITE || ctDark()) && /espncdn/.test(r.logo) ? '&ink=1' : ''))}" alt=""><span>${esc(r.n)}</span><em>${r.g}</em><em>${stGd(r.gd)}</em><b>${r.pts}</b></div>`;
 }
 function ctTable(){
   const P = md.panel, el = ctPEl(), st = P.st || null, { g, m } = ctPanCtx();
@@ -281,7 +281,7 @@ function ctLineup(){
       const sides = [d.homeTeam, d.awayTeam], pl = [];
       sides.forEach((T, s) => { const rows = ((T && T.initialLineup) || []).filter(r => r && r.length), nc = rows.length;
         rows.forEach((R, c) => R.forEach((p, k) => { const n = R.length, fx = nc > 1 ? c / (nc - 1) : 0, x = s ? 95 - fx * 41 : 5 + fx * 41;
-          const yy = (k - (n - 1) / 2) * Math.min(20, 84 / Math.max(1, n)); pl.push({ p, s, x, y:50 + (s ? -yy : yy) }); })); });
+          const yy = (k - (n - 1) / 2) * Math.min(20, 84 / Math.max(1, n)); pl.push({ p, s, x, y:50 + (!s === !d.rl ? yy : -yy) }); })); });
       const cols = [...new Set(pl.map(q => q.x.toFixed(2)))].map(Number).sort((a, b) => a - b);
       pl.forEach(q => q.c = cols.indexOf(+q.x.toFixed(2)));
       CP.lu = { pl, cols, sides, i:Math.max(0, pl.findIndex(q => q.s === 0 && q.c === cols.indexOf(Math.max(...pl.filter(z => !z.s).map(z => z.x))))) };
@@ -290,7 +290,7 @@ function ctLineup(){
         return `<div class="cap ${s ? 'a' : 'h'}"><b>${lg ? `<img src="${esc(lg)}" alt="">` : ''}${esc(nm)}</b>${esc([T && T.formation, T && T.coach].filter(Boolean).join(' · '))}</div>`; };
       el.className = 'lu';
       el.innerHTML = `<div class="cp-fr"><div class="ln" style="left:2%;right:2%;top:5%;bottom:5%"></div><div class="ln mid"></div><div class="ln ci"></div><div class="ln bx" style="left:2%"></div><div class="ln bx" style="right:2%"></div>`
-        + pl.map((q, i) => `<div class="pp${q.s ? ' aw' : ''}" data-i="${i}" style="left:${q.x.toFixed(2)}%;top:${q.y.toFixed(2)}%"><i><u>${esc(q.p.number != null ? q.p.number : '')}</u>${q.p.id ? `<img src="https://images.fotmob.com/image_resources/playerimages/${q.p.id}.png" alt="" onerror="this.remove()">` : ''}</i><span>${esc(sur(q.p.name))}</span></div>`).join('')
+        + pl.map((q, i) => `<div class="pp${q.s ? ' aw' : ''}" data-i="${i}" style="left:${q.x.toFixed(2)}%;top:${q.y.toFixed(2)}%"><i><u>${esc(q.p.number != null ? q.p.number : '')}</u></i><span>${esc(sur(q.p.name))}</span></div>`).join('')
         + `</div>${team(sides[0], 0)}${team(sides[1], 1)}<div class="cap c"></div>`;
       CP.els = [...el.querySelectorAll('.pp')];
     } else {

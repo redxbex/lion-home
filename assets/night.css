@@ -1,0 +1,113 @@
+/* The Night style (mockups-v2/nl-1-sidebar.html): the Eclipse page's look for every app. Pure black; the picture arrives already lit (NightBake.java). */
+#nt{position:absolute;inset:0;z-index:38;display:none;overflow:hidden;background:#000;color:#f4f4f5;font-family:EcUrb,Sora,sans-serif;text-align:left} #stage.nite:not(.ec) #nt{display:block} #stage.nite:not(.ctpan) :is(#cov,#flw){display:none} #stage.nite{background:#000}
+#nt *{box-sizing:border-box} #nt .a{position:absolute} #nt svg{display:block} #nt .nm{font-variant-numeric:tabular-nums}
+#ntPh div{position:absolute;left:588px;top:0;width:1332px;height:1080px;background-size:cover;animation:ecIn .5s ease-out both} #ntPh div.out{opacity:0;transition:opacity .28s}
+#ntTile{left:0;top:0;width:148px;height:146px;background:#f4f4f5;display:grid;place-items:center} #ntTile img{width:54px;filter:brightness(0)}
+#ntRail{left:0;top:0;width:148px;height:1080px;z-index:5}
+#ntRail i{position:absolute;left:42px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#8d8d93;font-style:normal}
+#ntRail i.on{color:#f4f4f5} #ntRail i.on:before{content:'';position:absolute;left:-42px;top:20px;width:3px;height:24px;background:#f4f4f5} #ntRail i.f{background:#f4f4f5;color:#000}
+#ntRail svg{width:35px;height:35px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} #ntRail em{font-style:normal;font-size:30px;font-weight:800}
+#nt u{text-decoration:none} #ntRail u,#ntIc u{width:42px;height:42px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+#ntIc{left:1130px;top:340px;color:#26262a} #ntIc u{display:block;width:400px;height:400px}
+#ntRail b{position:absolute;left:207px;top:13px;font-size:30px;font-weight:700;line-height:36px;color:#f4f4f5;white-space:nowrap;visibility:hidden} #ntRail i.f b{visibility:visible}
+#ntSh{left:148px;top:0;width:1772px;height:1080px;background:#000;opacity:0;transition:opacity .2s;z-index:4} #nt.menu #ntSh{opacity:.5} #nt.menu :is(#ntTx,#ntMn,#ntPl){visibility:hidden}
+#ntMn{left:249px;top:55px;display:flex;gap:38px;align-items:baseline;white-space:nowrap;line-height:36px;font-size:20px;font-weight:700} #ntMn b{font-size:29px;font-weight:800;letter-spacing:-.01em} #ntMn span{position:relative;color:#8d8d93} #ntMn span.cur{color:#f4f4f5}
+#ntSr{left:1840px;top:61px} #ntSr svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#nt.top :is(#ntMn b,#ntMn span,#ntSr){color:#6f6f76} #nt.top :is(#ntMn span.on,#ntSr.on){color:#f4f4f5} #nt.top :is(#ntMn span.on,#ntSr.on):after{content:'';position:absolute;left:0;bottom:-9px;width:20px;height:3px;background:#f4f4f5}
+#ntClk{right:140px;top:59px;font-size:20px;font-weight:700;line-height:28px}
+#ntTx{left:249px;top:280px;height:530px;width:720px;display:flex;flex-direction:column;justify-content:center} #ntTx>*{flex:none}
+#ntOv{font-size:20px;font-weight:700;letter-spacing:.42em;text-transform:uppercase;color:#8d8d93;line-height:28px;width:640px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#ntTi{width:640px;font-size:104px;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:12px 0 22px -5px;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:0 5px 12px 0} #ntTi.ar{letter-spacing:0;line-height:1.5;margin:-6px 0 10px}
+#ntDs{font-size:22px;font-weight:500;line-height:36px;color:#a2a2a8;width:560px;min-height:36px} #ntDs .sc{display:block;font-size:52px;font-weight:800;letter-spacing:-.01em;line-height:62px;color:#f4f4f5;font-variant-numeric:tabular-nums} #ntDs .lv{display:inline-block;width:10px;height:10px;border-radius:50%;background:#f4f4f5;margin-right:12px}
+#ntAc{display:flex;gap:36px;margin-top:26px;height:44px;font-size:21px;font-weight:700;white-space:nowrap} #ntAc span{color:#a2a2a8} #ntAc span.on{color:#f4f4f5} #ntAc span.on:after{content:'';display:block;width:20px;height:3px;background:#f4f4f5;margin-top:12px}
+#ntPb{left:250px;top:936px;width:84px;height:84px;border-radius:50%;background:#f4f4f5;color:#000;display:grid;place-items:center} #ntPb svg{width:26px;height:26px;fill:currentColor} #nt.act #ntPb,#nt.top #ntPb{background:#26262a;color:#f4f4f5}
+#ntSg{left:370px;top:940px;font-size:22px;font-weight:700;line-height:32px;width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ntSm{left:370px;top:984px;display:flex;gap:18px;align-items:center;font-size:18px;font-weight:600;line-height:26px;color:#8d8d93;white-space:nowrap} #ntSm u{display:block;width:200px;height:3px;background:#36363a} #ntSm u i{display:block;height:3px;background:#f4f4f5}
+#ntPl.no,#ntPg.no{visibility:hidden}
+#ntPg .rt{left:1802px;width:100px;text-align:center;font-size:20px;font-weight:700;line-height:28px} #ntPg .br{left:1851px;top:446px;width:3px;height:184px;background:#36363a} #ntPg .br i{position:absolute;left:0;top:0;width:3px;background:#f4f4f5}
+#ntPg svg{left:1841px;width:22px;height:22px;fill:none;stroke:#f4f4f5;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round} #ntPg svg.off{opacity:.25}
+.lite #ntPh div{animation:none} .lite #ntPh div.out{transition:none} .lite #ntSh{transition:none}
+/* ==== other screens: Catalogue's dark Search, Ask Lion, tables, line-ups, Settings, welcome card and messages in Night's black and white.
+   The first block is made from catalogue.css's .ctd rules by swapping their colours. */
+#stage.cat.ctd.nite #slv{background:#000; color:#f4f4f5;}
+#stage.cat.ctd.nite #slv.pan{background:#000;}
+#stage.cat.ctd.nite .sr{background:#000; color:#f4f4f5;}
+#stage.cat.ctd.nite #ctS .cs-fr{border-color:rgba(244,244,245,.78); background:#101012; box-shadow:16px 16px 0 #000;}
+#stage.cat.ctd.nite #ctS .cs-fr > i{background-color:#101012;}
+#stage.cat.ctd.nite #ctS .cs-k{color:#8d8d93;}
+#stage.cat.ctd.nite #ctS h2{color:#f4f4f5;}
+#stage.cat.ctd.nite #ctS .cs-m{color:#a2a2a8;}
+#stage.cat.ctd.nite #ctS p{color:#c4c4c9;}
+#stage.cat.ctd.nite #ctS .cs-h{color:#f4f4f5;}
+#stage.cat.ctd.nite #ctS .cs-ix{border-top-color:rgba(244,244,245,.14);}
+#stage.cat.ctd.nite #ctS .cs-ix div{color:#8d8d93;}
+#stage.cat.ctd.nite #ctS .cs-ix div.on{color:#f4f4f5;}
+#stage.cat.ctd.nite #ctS .cs-ix div.on b{color:#f4f4f5;}
+#stage.cat.ctd.nite #ctS .cs-ix div.on::before{background:#f4f4f5;}
+#stage.cat.ctd.nite .sr-q{border-bottom-color:#f4f4f5; color:#f4f4f5;}
+#stage.cat.ctd.nite .sr-q .ph{color:#55555b;}
+#stage.cat.ctd.nite .sr-q i{background:#f4f4f5;}
+#stage.cat.ctd.nite .sr-k{color:#f4f4f5;}
+#stage.cat.ctd.nite .sr-k.a{color:#a2a2a8;}
+#stage.cat.ctd.nite .sr-k.on{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #cg .ctc{background:#000; color:#f4f4f5; --ink:#f4f4f5; --mut:#a2a2a8; --dim:#8d8d93; --red:#f4f4f5; --rule:rgba(244,244,245,.14); --fr:rgba(244,244,245,.78); --sh:#000; --card:#101012; --on:#f4f4f5; --onT:#000;}
+#stage.cat.ctd.nite #slv.pan #ctP{background:#000; color:#f4f4f5; --ink:#f4f4f5; --mut:#a2a2a8; --dim:#8d8d93; --red:#f4f4f5; --rule:rgba(244,244,245,.14); --fr:rgba(244,244,245,.78); --sh:#000; --card:#101012; --off:#141416; --on:#f4f4f5; --onT:#000;}
+#stage.cat.ctd.nite #slv.pan{background:#000;}
+#stage.cat.ctd.nite #lset{color:#f4f4f5; background:linear-gradient(90deg, #000 0 560px, #000 560px);}
+#stage.cat.ctd.nite #lset .ls-rail h4,#stage.cat.ctd.nite #lset .ls-side h5,#stage.cat.ctd.nite #lset .ls-sug,#stage.cat.ctd.nite #lset .ls-st .n{color:#8d8d93;}
+#stage.cat.ctd.nite #lset .ls-ri{color:#8d8d93;}
+#stage.cat.ctd.nite #lset .ls-ri .d{box-shadow:inset 0 0 0 2.5px rgba(244,244,245,.25);}
+#stage.cat.ctd.nite #lset .ls-ri.done{color:#c4c4c9;}
+#stage.cat.ctd.nite #lset .ls-ri.done .d{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-ri.on{background:rgba(244,244,245,.06); color:#f4f4f5; box-shadow:inset 4px 0 0 #f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-ri.f,#stage.cat.ctd.nite #lset .ls-ri.now{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-ri.now .d{box-shadow:inset 0 0 0 3px #000;}
+#stage.cat.ctd.nite #lset .ls-ri .v i,#stage.cat.ctd.nite #lset .ls-dr .s u,#stage.cat.ctd.nite #lset .ls-a .n{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-k{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-l{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-l b{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-l .ok{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-chip.ok{color:#f4f4f5; background:rgba(244,244,245,.1);}
+#stage.cat.ctd.nite #lset .ls-chip.warn{color:#f4f4f5; background:rgba(244,244,245,.12);}
+#stage.cat.ctd.nite #lset .ls-chip.mut{color:#a2a2a8; background:rgba(244,244,245,.06);}
+#stage.cat.ctd.nite #lset .ls-row{border-bottom-color:rgba(244,244,245,.1);}
+#stage.cat.ctd.nite #lset .ls-row .t small{color:#8d8d93;}
+#stage.cat.ctd.nite #lset .ls-row .v{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-row.f{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-row.f small,#stage.cat.ctd.nite #lset .ls-row.f .v{color:#55555b;}
+#stage.cat.ctd.nite #lset .ls-tg{background:rgba(244,244,245,.18);}
+#stage.cat.ctd.nite #lset .ls-tg.y{background:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-row.f .ls-tg:not(.y){background:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-b div{background:rgba(244,244,245,.08); color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-b div.on{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-qrt{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-qrt b{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-st,#stage.cat.ctd.nite #lset .ls-dr{background:rgba(244,244,245,.05);}
+#stage.cat.ctd.nite #lset .ls-st span{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-st.ok .n{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-st.now{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #lset .ls-st.now .n{color:#55555b;}
+#stage.cat.ctd.nite #lset .ls-st.now span{color:#55555b;}
+#stage.cat.ctd.nite #lset .ls-unl{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-unl i{color:#f4f4f5;}
+#stage.cat.ctd.nite #lset .ls-dr small{color:#a2a2a8;}
+#stage.cat.ctd.nite #lset .ls-a{color:#c4c4c9;}
+#stage.cat.ctd.nite #lset .ls-a.f{background:#f4f4f5; color:#000;}
+#stage.cat.ctd.nite #neW{background:#000; color:#f4f4f5; --ink:#f4f4f5; --mut:#a2a2a8; --dim:#8d8d93; --red:#f4f4f5; --rule:rgba(244,244,245,.14); --fr:rgba(244,244,245,.78); --sh:#000; --on:#f4f4f5; --onT:#000; --num:#55555b;}
+#stage.cat.ctd.nite .setup,#stage.cat.ctd.nite .toast{--cI:#f4f4f5; --cM:#a2a2a8; --cD:#8d8d93; --cR:#f4f4f5; --cRule:rgba(244,244,245,.16); --cFr:rgba(244,244,245,.78); --cSh:#000; --cCard:#101012; --cOn:#f4f4f5; --cOnT:#000; --cG:#f4f4f5;}
+#stage.cat.ctd.nite .setup{background:rgba(0,0,0,.78);}
+#stage.nite :is(.sr,#cg,#lset,#neW,.setup,.toast,#ctP,.tk){font-family:EcUrb,Sora,sans-serif}
+#stage.nite :is(#ctS h2,#cg h2,#ctP h2,#neW h1,#lset .ls-p h1,.setup h2){font-weight:800;letter-spacing:-.02em} #stage.nite .sr-q{font-weight:800;letter-spacing:-.02em} #stage.nite .sr-k{font-weight:600} #stage.nite .sr-k.on{border-radius:50%;font-weight:800} #stage.nite .sr-k.a.on{border-radius:29px}
+#stage.nite :is(#ctS .cs-fr,#cg .cc-fr){border:0;box-shadow:none} #stage.nite :is(#ctS .cs-fr > i,#cg .cc-fr img){filter:grayscale(1)}
+#stage.nite :is(#ctS .cs-h,#ctS .cs-m,#ctS p){font-weight:500} #stage.nite #ctS .cs-h{color:#8d8d93}
+/* a match of yours: crests, score, minute, left of the clock */
+#stage.nite:not(.ec) .tk{z-index:39;left:auto;right:236px;top:58px;bottom:auto;padding:0;border:0;background:none;box-shadow:none;color:#f4f4f5} #stage.nite .tk img{filter:grayscale(1)} #stage.nite .tk .tk-d{background:#f4f4f5} #stage.nite .tk .tk-tg{display:none} #stage.nite .tk .tk-s{font-size:20px}
+#stage.nite.ctpan .tk{display:none}
+#stage.cat.ctd.nite #lset .ls-p h1{font-weight:800;letter-spacing:-.02em} #stage.cat.ctd.nite #lset .ls-ri.on{box-shadow:none} #stage.nite #lset .ls-tg.y i,#stage.nite #lset .ls-tg.y::after,#stage.nite #lset .ls-tg.y::before{background:#000} #stage.cat.ctd.nite #lset .ls-row.f .ls-tg.y{background:#000} #stage.nite #lset .ls-row.f .ls-tg.y::after,#stage.nite #lset .ls-row.f .ls-tg.y i{background:#f4f4f5}
+/* table and line-ups: the same page, sidebar and menu stay */
+#stage.nite.ctpan #nt{background:none} #stage.nite.ctpan #nt :is(#ntPh,#ntIc,#ntSh,#ntTx,#ntPl,#ntPg,#ntSr){display:none} #stage.nite .fl-bar{display:none}
+#stage.cat.ctd.nite #slv.pan #ctP{left:153px;top:130px} #stage.nite #ctP img{filter:grayscale(1)} #stage.nite #ctP .cp-big .q{font-weight:800;letter-spacing:-.02em} #stage.nite #ctP .cp-lst .r span{font-weight:600}
+#stage.nite #ctP .cp-big{width:520px} #stage.slant.nite:not(.ec):not(.ctpan):not(.md) .tk.on{display:flex !important}
+#stage.nite #ctP .cp-fr{border:0;box-shadow:none;background:#000} #stage.nite #ctP .cap b,#stage.nite #ctP .cap.c b{font-weight:700;letter-spacing:-.01em}
+#stage.nite #neW .nw-bg{filter:grayscale(1);border:0 !important;box-shadow:none !important} #stage.cat.ctd.nite #neW :is(h1,.nw-e){font-weight:800;letter-spacing:-.02em} #stage.cat.ctd.nite #neW .ctw-n{font-weight:800;letter-spacing:-.03em;color:#f4f4f5}
+#stage.cat.ctd.nite :is(.setup .card,.toast){border-color:transparent !important;box-shadow:none} #stage.cat.ctd.nite #cg .cc-aq,#stage.cat.ctd.nite #cg .cc-qt{font-weight:700;letter-spacing:-.01em} #stage.nite #cg .cc-note div{font-style:normal;font-weight:500}

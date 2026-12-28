@@ -144,11 +144,11 @@ public class AlertService extends Service {
                 }
                 if (!s.optBoolean("ko") && now >= t - 30_000 && now < t + 10 * MIN) { s.put("ko", true); s.put("pre", true); kickOff(m); }
                 if (t > now) next = Math.min(next, Math.max(5_000, t - now - 20_000));   // wake right at kick-off
-                long poll = "fm".equals(m.optString("src")) ? MIN : POLL;   // FotMob has no daily cap: check every minute
+                long poll = "es".equals(m.optString("src")) ? MIN : POLL;   // ESPN has no daily cap: check every minute
                 if (now >= t - 2 * MIN && now - s.optLong("polled") >= poll - 5000) {
-                    boolean fm = "fm".equals(m.optString("src"));
-                    String key = fm ? "fm|" + m.optString("day") : m.optString("lid") + "|" + m.optString("day");
-                    if (!got.containsKey(key)) got.put(key, fm ? fetchFm(m.optString("day")) : fetch(m.optString("lid"), m.optString("day")));
+                    boolean es = "es".equals(m.optString("src"));
+                    String key = es ? "es|" + m.optString("day") : m.optString("lid") + "|" + m.optString("day");
+                    if (!got.containsKey(key)) got.put(key, es ? fetchEs(m.optString("day")) : fetch(m.optString("lid"), m.optString("day")));
                     JSONArray data = got.get(key);
                     s.put("polled", now);
                     JSONObject live = null;
@@ -235,15 +235,11 @@ public class AlertService extends Service {
         } catch (Throwable t) { Log.w(TAG, "fetch", t); return null; }
     }
 
-    /** One FotMob day (every match, no key, no daily cap) as [{id:"f<id>", state}]. */
-    private JSONArray fetchFm(String day) {
-        try {
-            String tz = java.util.TimeZone.getDefault().getID();
-            MainActivity.FmResult r = MainActivity.fmRequest("matches?date=" + day.replace("-", "") + "&timezone=" + URLEncoder.encode(tz, "UTF-8"), 30000);
-            Log.i(TAG, "poll FotMob " + day + " -> " + r.code);
-            if (r.code != 200) return null;
-            return MainActivity.fmDayStates(r.body);
-        } catch (Throwable t) { Log.w(TAG, "fetchFm", t); return null; }
+    /** One ESPN day (every match, no key, no daily cap) as [{id:"e<id>", state, …}]. */
+    private JSONArray fetchEs(String day) {
+        JSONArray l = MainActivity.esDay(day, 30000);
+        Log.i(TAG, "poll ESPN " + day + " -> " + (l == null ? "no answer" : l.length() + " matches"));
+        return l;
     }
 
     static String read(InputStream in) throws Exception {
@@ -263,6 +259,13 @@ public class AlertService extends Service {
         } catch (Throwable t) { return null; }
     }
 
+    /** A club badge; on the dark cards the version made for dark backgrounds, where ESPN has one. */
+    private Bitmap badge(String u) {
+        String d = look() == 0 || look() == 3 ? MainActivity.darkBadge(u) : null;
+        Bitmap b = d == null ? null : image(d);
+        return b != null ? b : image(u);
+    }
+
     /** The alert as data for AlertCard. */
     private AlertCard.Ev ev(JSONObject m, String kind, int[] sc, String clock, String extra) {
         AlertCard.Ev e = new AlertCard.Ev();
@@ -270,7 +273,7 @@ public class AlertService extends Service {
         e.h = m.optString("h"); e.a = m.optString("a"); e.lg = m.optString("lg");
         long t = m.optLong("t", 0);
         if (t > 0) e.time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(t));
-        e.hb = image(m.optString("hl")); e.ab = image(m.optString("al"));
+        e.hb = badge(m.optString("hl")); e.ab = badge(m.optString("al"));
         return e;
     }
 
@@ -279,7 +282,7 @@ public class AlertService extends Service {
         String st = testLook != null && System.currentTimeMillis() < testUntil ? testLook : prefs().getString("style", "");
         if ("catalogue".equals(st)) return "1".equals(prefs().getString("ctDark", "")) ? 3 : 2;   // Catalogue: the caption strip (G3), light or dark
         if ("catalogue-light".equals(st)) return 2;
-        if ("catalogue-dark".equals(st)) return 3;
+        if ("catalogue-dark".equals(st) || "night".equals(st)) return 3;   // Night: the same strip, dark
         return "cover".equals(st) ? 1 : 0;
     }
     /** a test sequence can ask for either look ("cover" / "flow") */

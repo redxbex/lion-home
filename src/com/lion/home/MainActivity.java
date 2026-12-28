@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     /**
      * One Highlightly request with a backup key: the main key (pref hlKey, pasted on the phone page; a private build may
      * carry one in keys.properties) until it runs out of requests, then pref hlKey2. No key at all: answered at once
-     * with code 0 (FotMob is the main football source; Highlightly is only its fallback). Back to the main key each new (UTC) day, when the free plans' counts reset.
+     * with code 0 (ESPN is the main football source; Highlightly is its fallback). Back to the main key each new (UTC) day, when the free plans' counts reset.
      */
     static HlResult hlRequest(android.content.Context ctx, String path, int readTimeout) {
         android.content.SharedPreferences p = ctx.getSharedPreferences("lion", MODE_PRIVATE);
@@ -102,61 +102,93 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         return r;
     }
-    /** FotMob's own web API (no key, no daily cap): the main football source since v1.33; Highlightly is the fallback. */
-    static final String FM_BASE = "https://www.fotmob.com/api/data/";
-    static final class FmResult { int code; String body = ""; }
-    static FmResult fmRequest(String path, int readTimeout) {
-        FmResult r = new FmResult();
+    /**
+     * ESPN's open football data (no key, no daily cap known): the main source since v1.61. FotMob, used before, asks for a human check
+     * since December 2026. Highlightly is the fallback, and the only source for the leagues ESPN lacks (Botola Pro).
+     * The answers are big (a Saturday is 2 MB), so they are read as a stream and only the fields named in keep are kept.
+     */
+    static final class EsResult { int code; Object json; String err = ""; }
+    static EsResult esRequest(String path, java.util.Set<String> keep, int readTimeout) {
+        EsResult r = new EsResult();
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(FM_BASE + path).openConnection();
+            String base = path.startsWith("common/") ? "https://site.web.api.espn.com/apis/" : "https://site.api.espn.com/apis/";
+            HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
             c.setConnectTimeout(15000); c.setReadTimeout(readTimeout);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android; TV)");
             c.setRequestProperty("Accept", "application/json");
             r.code = c.getResponseCode();
-            InputStream in = r.code < 400 ? c.getInputStream() : c.getErrorStream();
-            r.body = in == null ? "" : AlertService.read(in);
+            if (r.code == 200) try (android.util.JsonReader j = new android.util.JsonReader(new java.io.InputStreamReader(new java.io.BufferedInputStream(c.getInputStream(), 32768), "UTF-8"))) { r.json = pick(j, keep); }
             c.disconnect();
-        } catch (Throwable t) { Log.w(TAG, "fmRequest " + path, t); r.code = 0; r.body = String.valueOf(t.getMessage()); }
+        } catch (Throwable t) { Log.w(TAG, "esRequest " + path, t); r.code = 0; r.json = null; r.err = String.valueOf(t.getMessage()); }
         return r;
     }
-
-    /** A FotMob match status in Highlightly's words ({description, clock, score:{current}}), so the alert service and page share one model. */
-    static JSONObject fmState(JSONObject s) throws Exception {
-        if (s == null) s = new JSONObject();
-        JSONObject r = s.optJSONObject("reason"), lt = s.optJSONObject("liveTime"), hf = s.optJSONObject("halfs");
-        String rs = r == null ? "" : r.optString("short", ""), rl = r == null ? "" : r.optString("long", "");
-        String sh = lt == null ? "" : lt.optString("short", "").replaceAll("[\\u2019']", "").trim();
-        String d = "Not started", clock = null;
-        if (s.optBoolean("cancelled")) d = rl.matches("(?i).*postp.*") ? "Postponed" : rl.matches("(?i).*aband.*") ? "Abandoned" : "Cancelled";
-        else if (s.optBoolean("awarded")) d = "Awarded";
-        else if (s.optBoolean("finished")) d = rs.matches("(?i).*pen.*") ? "Finished after penalties" : rs.matches("(?i).*aet.*") ? "Finished after extra time" : "Finished";
-        else if (s.optBoolean("started")) {
-            if (sh.equalsIgnoreCase("HT")) d = "Half time";
-            else if (sh.matches("(?i).*pen.*")) d = "Penalties";
-            else {
-                int n = 0; java.util.regex.Matcher mm = java.util.regex.Pattern.compile("^(\\d+)").matcher(sh);
-                if (mm.find()) { n = Integer.parseInt(mm.group(1)); clock = sh; }
-                boolean et = hf != null && !hf.optString("firstExtraHalfStarted", "").isEmpty(), h2 = hf != null && !hf.optString("secondHalfStarted", "").isEmpty();
-                d = n > 90 || et ? "Extra time" : h2 || n > 45 ? "Second half" : "First half";
-            }
+    private static Object pick(android.util.JsonReader j, java.util.Set<String> keep) throws Exception {
+        switch (j.peek()) {
+            case BEGIN_OBJECT: {
+                JSONObject o = new JSONObject(); j.beginObject();
+                while (j.hasNext()) { String k = j.nextName(); if (keep.contains(k)) o.put(k, pick(j, keep)); else j.skipValue(); }
+                j.endObject(); return o; }
+            case BEGIN_ARRAY: {
+                JSONArray a = new JSONArray(); j.beginArray(); while (j.hasNext()) a.put(pick(j, keep)); j.endArray(); return a; }
+            case BOOLEAN: return j.nextBoolean();
+            case NUMBER: { double d = j.nextDouble(); if (d == Math.rint(d) && Math.abs(d) < 1e15) return (long) d; return d; }
+            case NULL: j.nextNull(); return JSONObject.NULL;
+            default: return j.nextString();
         }
-        JSONObject sc = new JSONObject();
-        String ss = s.optString("scoreStr", "");
-        sc.put("current", s.optBoolean("started") && !ss.isEmpty() ? ss : JSONObject.NULL);
-        return new JSONObject().put("description", d).put("clock", clock == null ? JSONObject.NULL : clock).put("score", sc);
     }
+    private static final java.util.Set<String> ES_DAY = new java.util.HashSet<>(java.util.Arrays.asList("events", "id", "uid", "date", "timeValid", "status", "type", "name", "state",
+            "period", "displayClock", "competitions", "competitors", "homeAway", "score", "shootoutScore", "team", "displayName", "logo", "altGameNote", "season", "slug"));
 
-    /** A FotMob day (matches?date=) as [{id:"f<id>", state}] for the alert service. */
-    static JSONArray fmDayStates(String body) throws Exception {
-        JSONArray out = new JSONArray(), lg = new JSONObject(body).optJSONArray("leagues");
-        for (int i = 0; lg != null && i < lg.length(); i++) {
-            JSONArray ms = lg.getJSONObject(i).optJSONArray("matches");
-            for (int k = 0; ms != null && k < ms.length(); k++) {
-                JSONObject m = ms.getJSONObject(k);
-                out.put(new JSONObject().put("id", "f" + m.opt("id")).put("state", fmState(m.optJSONObject("status"))));
-            }
-        }
+    /** Every match ESPN lists for a day (yyyy-MM-dd, counted in New York time): [{id:"e…", l:league id, note, slug, date, state, h:{id,name}, a:{…}}], null = no answer. */
+    static JSONArray esDay(String day, int readTimeout) {
+        EsResult r = esRequest("site/v2/sports/soccer/all/scoreboard?limit=500&dates=" + day.replace("-", ""), ES_DAY, readTimeout);
+        JSONArray ev = r.json instanceof JSONObject ? ((JSONObject) r.json).optJSONArray("events") : null;
+        Log.i(TAG, "espn day " + day + " -> " + r.code + " " + (ev == null ? "no list" : ev.length() + " matches"));
+        if (ev == null) return null;
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < ev.length(); i++) try {
+            JSONObject e = ev.getJSONObject(i), c = e.getJSONArray("competitions").getJSONObject(0), h = null, a = null;
+            JSONArray t = c.getJSONArray("competitors");
+            for (int k = 0; k < t.length(); k++) if ("home".equals(t.getJSONObject(k).optString("homeAway"))) h = t.getJSONObject(k); else a = t.getJSONObject(k);
+            if (h == null || a == null || !h.has("team") || !a.has("team")) continue;
+            java.util.regex.Matcher l = java.util.regex.Pattern.compile("~l:(\\d+)").matcher(e.optString("uid"));
+            JSONObject se = e.optJSONObject("season");
+            out.put(new JSONObject().put("id", "e" + e.getString("id")).put("l", l.find() ? Integer.parseInt(l.group(1)) : 0).put("note", c.optString("altGameNote"))
+                    .put("slug", se == null ? "" : se.optString("slug")).put("date", e.getString("date"))
+                    .put("state", esState(e.optJSONObject("status"), c.optBoolean("timeValid", true), h, a)).put("h", esTeam(h)).put("a", esTeam(a)));
+        } catch (Exception x) { Log.w(TAG, "espn match skipped: " + x); }
         return out;
+    }
+    private static JSONObject esTeam(JSONObject c) throws Exception {
+        JSONObject t = c.getJSONObject("team");
+        return new JSONObject().put("id", "e" + t.getString("id")).put("name", t.getString("displayName")).put("logo", t.has("logo"));
+    }
+    /** An ESPN match status in Highlightly's words ({description, clock, score:{current, penalties}}), so the alert service and the page share one model. */
+    static JSONObject esState(JSONObject s, boolean timeKnown, JSONObject h, JSONObject a) throws Exception {
+        JSONObject ty = s == null ? null : s.optJSONObject("type");
+        String n = ty == null ? "" : ty.optString("name"), st = ty == null ? "" : ty.optString("state"), d = "Not started", clock = null;
+        int per = s == null ? 0 : s.optInt("period");
+        if (n.contains("POSTPONED")) d = "Postponed";
+        else if (n.contains("CANCEL")) d = "Cancelled";
+        else if (n.contains("ABANDON")) d = "Abandoned";
+        else if (n.contains("SUSPEND")) d = "Suspended";
+        else if (n.contains("FORFEIT") || n.contains("AWARD") || n.contains("WALKOVER")) d = "Awarded";
+        else if (st.equals("post")) d = n.contains("PEN") ? "Finished after penalties" : n.contains("AET") ? "Finished after extra time" : "Finished";
+        else if (st.equals("in")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)'?(?:\\+(\\d+))?").matcher(s.optString("displayClock"));
+            if (n.contains("SHOOTOUT") || n.contains("PENALT") || per >= 5) d = "Penalties";
+            else if (n.contains("HALFTIME") || n.contains("HALF_TIME")) d = per >= 3 || n.contains("ET") || n.contains("EXTRA") ? "Break time" : "Half time";
+            else if (n.contains("END_OF")) d = "Break time";
+            else {
+                d = per >= 3 || n.contains("OVERTIME") || n.contains("EXTRA") ? "Extra time" : per == 2 || n.contains("SECOND_HALF") ? "Second half" : "First half";
+                if (m.find()) clock = m.group(1) + (m.group(2) == null ? "" : "+" + m.group(2));
+            }
+        } else if (!timeKnown) d = "To be announced";
+        boolean on = st.equals("in") || st.equals("post") && (d.startsWith("Finished") || d.equals("Awarded"));
+        JSONObject sc = new JSONObject();
+        sc.put("current", on && !h.optString("score").isEmpty() ? h.optString("score") + " - " + a.optString("score") : JSONObject.NULL);
+        sc.put("penalties", h.has("shootoutScore") && a.has("shootoutScore") ? h.optInt("shootoutScore") + " - " + a.optInt("shootoutScore") : JSONObject.NULL);
+        return new JSONObject().put("description", d).put("clock", clock == null ? JSONObject.NULL : clock).put("score", sc);
     }
     static final String HL_KEY = Keys.HL;   // empty in release builds: the key is pasted on the phone page (release APKs are public)
     private static final String PERM = "android.permission.READ_TV_LISTINGS";
@@ -225,7 +257,17 @@ public class MainActivity extends Activity {
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (!"GET".equals(req.getMethod()) || u.getPath() == null) return null;
                 boolean hl = (host.equals("highlightly.net") || host.endsWith(".highlightly.net")) && u.getPath().contains("/images/");
-                boolean fm = host.equals("images.fotmob.com") && u.getPath().startsWith("/image_resources/logo/");   // FotMob crests: no CORS, needed for canvas
+                boolean fm = host.equals("images.fotmob.com") && u.getPath().startsWith("/image_resources/logo/");   // FotMob crests (teams followed before v1.61): no CORS, needed for canvas
+                if (host.equals("a.espncdn.com")) {   // on dark screens, ESPN's badge made for dark backgrounds, where the club has one
+                    android.content.SharedPreferences p = getSharedPreferences("lion", MODE_PRIVATE);
+                    if ("catalogue".equals(p.getString("style", "")) && !"1".equals(p.getString("ctDark", ""))) return null;
+                    if (u.toString().endsWith("&ink=1")) return null;                  // your clubs' rows in the table are white even on a dark screen
+                    String d = darkBadge(u.toString());
+                    if (d == null || NO_DARK.contains(d)) return null;
+                    android.webkit.WebResourceResponse r = crestResponse(d.substring(8));
+                    if (r == null) NO_DARK.add(d);
+                    return r;
+                }
                 if (!hl && !fm) return null;
                 return crestResponse(host + u.getPath());
             }
@@ -331,6 +373,11 @@ public class MainActivity extends Activity {
         if (pageReady) js("window.onResumeLauncher && onResumeLauncher()");
     }
 
+    static final java.util.Set<String> NO_DARK = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    /** ESPN's club badge address -> the same badge for dark backgrounds; null = not a club badge. */
+    static String darkBadge(String url) {
+        return url.startsWith("https://a.espncdn.com/") && url.contains("/teamlogos/soccer/500/") ? url.replace("/teamlogos/soccer/500/", "/teamlogos/soccer/500-dark/") : null;
+    }
     android.webkit.WebResourceResponse crestResponse(String hostPath) {
         try {
             java.io.File dir = new java.io.File(getCacheDir(), "crests"); dir.mkdirs();
@@ -361,6 +408,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         front = false;
+        if (ecl != null) ecl.close();   // the page reconnects in onResumeLauncher
         pausedAt = android.os.SystemClock.uptimeMillis();
     }
 
@@ -595,7 +643,24 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- bridge
+    private Eclipse ecl;
+    private synchronized Eclipse ecl() { if (ecl == null) ecl = new Eclipse(this, this::js); return ecl; }
+
+    private Night nt;
+    private synchronized Night nt() { if (nt == null) nt = new Night(this, this::js); return nt; }
+
     private class Bridge {
+        // ---- the Night style's pictures (Night.java, night.js)
+        @JavascriptInterface public void ntPic(String cb, String spec, boolean onScreen) { nt().pic(cb, spec, onScreen); }
+        // ---- the Eclipse music page (Eclipse.java, eclipse.js)
+        @JavascriptInterface public void ecOpen() { ecl().open(); }
+        @JavascriptInterface public void ecClose() { if (ecl != null) ecl.close(); }
+        @JavascriptInterface public void ecCmd(String c) { ecl().cmd(c); }
+        @JavascriptInterface public void ecPlay(String id) { ecl().play(id); }
+        @JavascriptInterface public void ecKids(String cb, String id) { ecl().kids(cb, id); }
+        @JavascriptInterface public void ecInfo(String cb, String title, String artist, String album) { ecl().info(cb, title, artist, album); }
+        @JavascriptInterface public void ecAlbum(String cb, String col) { ecl().album(cb, col); }
+
         /** The apps the person chose for the dock, in their order (uninstalled ones are skipped). */
         @JavascriptInterface
         public String getDock() {
@@ -966,13 +1031,22 @@ public class MainActivity extends Activity {
             }).start();
         }
 
-        /** GET www.fotmob.com/api/data/<path> off the UI thread. Answers onFm(cb, httpCode, body). */
+        /** Every match of a day from ESPN (see MainActivity.esDay). Answers onEs(cb, list or null). */
         @JavascriptInterface
-        public void fmGet(final String path, final String cb) {
+        public void esDay(final String day, final String cb) {
             new Thread(() -> {
-                FmResult r = fmRequest(path, 30000);
-                Log.i(TAG, "fmGet " + path + " -> " + r.code + " " + r.body.length() + " chars");
-                js("window.onFm && onFm(" + JSONObject.quote(cb) + "," + r.code + "," + JSONObject.quote(r.body) + ")");
+                JSONArray l = MainActivity.esDay(day, 30000);
+                js("window.onEs && onEs(" + JSONObject.quote(cb) + "," + (l == null ? "null" : l.toString()) + ")");
+            }).start();
+        }
+
+        /** An ESPN page (tables, line-ups), cut down to the fields named in keep (comma separated). Answers onEs(cb, json or null). */
+        @JavascriptInterface
+        public void esGet(final String path, final String keep, final String cb) {
+            new Thread(() -> {
+                EsResult r = esRequest(path, new java.util.HashSet<>(java.util.Arrays.asList(keep.split(","))), 30000);
+                Log.i(TAG, "esGet " + path + " -> " + r.code + " " + r.err);
+                js("window.onEs && onEs(" + JSONObject.quote(cb) + "," + (r.json == null ? "null" : r.json.toString()) + ")");
             }).start();
         }
 

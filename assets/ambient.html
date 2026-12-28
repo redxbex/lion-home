@@ -115,7 +115,7 @@ function football(){
   let fav = []; try { fav = JSON.parse(A.getPref('favTeams') || '[]') || []; } catch(e) {}
   const sc = $('score'), nx = $('next');
   if (!fav.length) { sc.className = 'score'; nx.textContent = ''; return; }
-  const isFav = t => !!t && fav.some(f => f.id === t.id);
+  const isFav = t => !!t && fav.some(f => f.id === t.id || String(f.name).toLowerCase() === String(t.name).toLowerCase());   // the backup source numbers teams differently
   const hs = ls('hl', {}), ms = Object.values(hs.m || {}).filter(m => hlAdult(m) && (isFav(m.homeTeam) || isFav(m.awayTeam)));
   let st = {}; try { st = JSON.parse(A.getPref('alertState') || '{}') || {}; } catch(e) {}
   const now = Date.now(), live = [];

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.lion.home"
-    android:versionCode="150"
-    android:versionName="1.59.2">
+    android:versionCode="156"
+    android:versionName="1.62.0">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -25,6 +25,7 @@
         <package android:name="com.google.android.katniss" />
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <package android:name="com.nuvioreshaped.tv" />
+        <package android:name="com.eclipse.android" />
         <package android:name="org.localsend.localsend_app" />
         <package android:name="org.videolan.vlc" />
         <package android:name="com.android.tv.settings" />

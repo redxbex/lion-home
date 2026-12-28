@@ -1,0 +1,34 @@
+/* The Eclipse music page (mockups-v2/ec-night-auto.html): black, the artist's whole photo in black and white, big type, Lion's apps on the left.
+   Made for TV boxes: the photo arrives already treated (Eclipse.java bake), nothing here blurs, filters or blends the full screen. */
+@font-face{font-family:EcUrb;src:url('fonts/Urbanist.ttf');font-weight:100 900} @font-face{font-family:EcUrb;src:url('fonts/Cairo.ttf');font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F}
+#ec{position:absolute;inset:0;z-index:38;display:none;overflow:hidden;background:#000;color:#f4f4f5;font-family:EcUrb,Sora,sans-serif;text-align:left} #stage.ec #ec{display:block} #stage.ec :is(#cov,#flw){display:none}
+#ec *{box-sizing:border-box} #ec .a{position:absolute} #ec svg{display:block} #ec .nm{font-variant-numeric:tabular-nums}
+#ecPh div{position:absolute;left:840px;top:0;width:1080px;height:1080px;background-size:cover;animation:ecIn .6s ease-out both} #ecPh div.out{opacity:0;transition:opacity .25s} @keyframes ecIn{from{opacity:0}}
+#ecTile{left:0;top:0;width:148px;height:146px;background:#f4f4f5;display:grid;place-items:center} #ecTile img{width:54px;filter:brightness(0)}
+#ecRail{left:0;top:0;width:148px;height:1080px;z-index:5}
+#ecRail i{position:absolute;left:42px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#8d8d93;font-style:normal}
+#ecRail i.on{color:#f4f4f5} #ecRail i.on:before{content:'';position:absolute;left:-42px;top:20px;width:3px;height:24px;background:#f4f4f5} #ecRail i.f{background:#f4f4f5;color:#000}
+#ecRail svg{width:35px;height:35px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#ecRail u{width:42px;height:42px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+#ecRail b{position:absolute;left:207px;top:13px;font-size:30px;font-weight:700;line-height:36px;color:#f4f4f5;white-space:nowrap;visibility:hidden} #ecRail i.f b{visibility:visible}
+#ecSh{left:148px;top:0;width:1772px;height:1080px;background:#000;opacity:0;transition:opacity .2s;z-index:4} #ec.menu #ecSh{opacity:.5}
+#ec.menu :is(#ecTx,#ecMn,#ecPl,#ecLs){visibility:hidden}
+#ecMn span{position:absolute;top:55px;line-height:36px;font-size:20px;font-weight:700;white-space:nowrap} #ecMn span.t{font-size:29px;font-weight:800;letter-spacing:-.01em} #ecMn svg{width:24px;height:24px;margin-top:6px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#ec.top #ecMn span{color:#6f6f76} #ec.top #ecMn span.on{color:#f4f4f5} #ec.top #ecMn span.on:after{content:'';position:absolute;left:0;bottom:-9px;width:20px;height:3px;background:#f4f4f5}
+#ecClk{right:140px;top:59px;font-size:20px;font-weight:700;line-height:28px}
+#ecTx{left:249px;top:300px;height:490px;width:720px;display:flex;flex-direction:column;justify-content:center} #ecTx>*{flex:none}
+#ecAr{font-size:20px;font-weight:700;letter-spacing:.42em;text-transform:uppercase;color:#8d8d93;line-height:28px;width:600px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #ecAr.ar{letter-spacing:0;font-size:26px;line-height:40px}
+#ecAl{width:640px;font-size:104px;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:12px 0 26px -5px;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding:0 5px 12px 0} #ecAl.ar{letter-spacing:0;line-height:1.5;margin:-6px 0 14px}
+#ecDs{font-size:22px;font-weight:500;line-height:36px;color:#a2a2a8;width:470px;min-height:72px} #ecSe{font-size:21px;font-weight:700;margin-top:26px} #ecSe small{font-size:18px;font-weight:600;color:#7d7d84;margin-left:16px} #ecSe:after{content:'';display:block;width:20px;height:3px;background:#f4f4f5;margin-top:12px} #ecSe.no{visibility:hidden}
+#ecPb{left:250px;top:936px;width:84px;height:84px;border-radius:50%;background:#f4f4f5;color:#000;display:grid;place-items:center} #ecPb svg{width:26px;height:26px;fill:currentColor}
+#ecSg{left:370px;top:940px;font-size:22px;font-weight:700;line-height:32px;width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ecT0,#ecT1,#ecSm{top:984px;font-size:18px;font-weight:700;line-height:26px;left:370px} #ecSm{color:#8d8d93;font-weight:600} #ecT1{left:732px}
+#ecLn{left:430px;top:996px;width:286px;height:3px;background:#36363a} #ecLn i{display:block;height:3px;width:100%;background:#f4f4f5;transform-origin:0 0;transform:scaleX(0)}
+#ec.old :is(#ecT0,#ecT1,#ecLn){display:none} #ec:not(.old) #ecSm{display:none} #ec.none :is(#ecPl,#ecPg){visibility:hidden}
+#ecPg .rt{left:1802px;width:100px;text-align:center;font-size:20px;font-weight:700;line-height:28px} #ecPg .br{left:1851px;top:446px;width:3px;height:184px;background:#36363a} #ecPg .br i{position:absolute;left:0;top:0;width:3px;background:#f4f4f5}
+#ecPg svg{left:1841px;width:22px;height:22px;fill:none;stroke:#f4f4f5;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round} #ecPg svg.off{opacity:.25}
+#ecLs{left:249px;top:0;width:700px;height:1080px;display:none} #ec.list #ecLs{display:block} #ec.list :is(#ecTx,#ecPg){display:none}
+#ecLh{left:0;top:176px;font-size:20px;font-weight:700;letter-spacing:.42em;text-transform:uppercase;color:#8d8d93;line-height:28px;white-space:nowrap} #ecLh.ar{letter-spacing:0;font-size:26px}
+#ecLv{left:0;top:236px;width:700px;height:640px;overflow:hidden} #ecLr>div{height:80px;color:#77777e;padding-top:4px} #ecLr>div>*{display:block;width:600px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ecLr b{font-size:34px;font-weight:700;line-height:44px;letter-spacing:-.01em} #ecLr small{font-size:18px;font-weight:600;line-height:24px;color:#5c5c63} #ecLr .no b{color:#47474d} #ecLr .no small{color:#3c3c42} #ecLr .on b{color:#f4f4f5} #ecLr .no.on b{color:#a2a2a8} #ecLr .on small{color:#a2a2a8}
+.lite #ecPh div{animation:none} .lite #ecPh div.out{transition:none} .lite #ecSh{transition:none}

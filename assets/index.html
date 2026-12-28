@@ -1060,6 +1060,8 @@
 </style>
 <link rel="stylesheet" href="slant.css">
 <link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="eclipse.css">
+<link rel="stylesheet" href="night.css">
 </head>
 <body>
 <div id="stage">
@@ -1230,8 +1232,11 @@
   </div></div>
 </div>
 <script src="qrcode.js"></script>
+<script src="espn-leagues.js"></script>
 <script src="slant.js"></script>
 <script src="catalogue.js"></script>
+<script src="eclipse.js"></script>
+<script src="night.js"></script>
 <script>
 // page errors go to the TV log (adb logcat -s LionHome), otherwise they vanish
 window.onerror = (m, u, l, c) => { try { A.log(`jserr ${m} @${l}:${c}`); } catch(e) {} };
@@ -1724,7 +1729,7 @@ function tasteText(){
 // ---------- per-app hero: the highlighted dock app takes over the whole screen
 let homeItems = [], heroPkg = '';        // heroPkg '' = the home hero
 const appHero = {};                      // pkg -> { items, at }
-function showHero(list, pkg){ mdToggle(false); cmToggle(false); tdToggle(false); items = list; heroPkg = pkg; h = 0; bi = 0; renderHero(true); }
+function showHero(list, pkg){ ecToggle(false); mdToggle(false); cmToggle(false); tdToggle(false); items = list; heroPkg = pkg; h = 0; bi = 0; renderHero(true); }
 // YouTube apps in disguise (TizenTube, SmartTube) publish nothing themselves: they borrow the official YouTube app's
 // recommendations, and Play opens the same video inside them
 const YT = 'com.google.android.youtube.tv';
@@ -1908,11 +1913,13 @@ let dockT = null;
 function dockFocus(){
   clearTimeout(dockT);
   const fp = apps[ai] && apps[ai].pkg;
+  if (fp !== EC_PKG && fp) ecToggle(false);
   if (!(FLOW && fp === SPORTZX && fp === MPKG)) mdToggle(false);
   if (!((FLOW || COVER) && fp === TOD && fp === MPKG)) tdToggle(false);
   if (!(COVER && fp === SPORTZX && fp === MPKG)) cmToggle(false);
   dockT = setTimeout(async () => {
     const a = apps[ai], pkg = a && a.pkg;
+    if (pkg === EC_PKG && ecCan()) { heroPkg = pkg; ecToggle(true); renderFocus(); return; }
     if (pkg === TOD) todRefresh();
     if (FLOW && pkg === TOD) { MPKG = pkg; heroPkg = pkg; tdToggle(true); return; }
     if (FLOW && isMdApp(pkg)) { MPKG = pkg; heroPkg = pkg; mdToggle(true); return; }
@@ -1942,9 +1949,10 @@ function cleanTitle(t){
 }
 // ---------- Cover style
 let STYLE = 'flow';
-const styleOf = v => v === 'cover' || v === 'slant' || v === 'catalogue' ? v : 'flow';
+const styleOf = v => v === 'cover' || v === 'slant' || v === 'catalogue' || v === 'night' ? v : 'flow';
 try { STYLE = styleOf(A.getPref('style')); } catch(e) {}   // the Classic style was removed: anything else is Coverflow
-let COVER = STYLE === 'cover', FLOW = !COVER, SLANT = STYLE === 'slant' || STYLE === 'catalogue', CAT = STYLE === 'catalogue';   // Catalogue runs on Slant's logic with its own light screen (catalogue.js)
+let COVER = STYLE === 'cover', FLOW = !COVER, NITE = STYLE === 'night', CAT = STYLE === 'catalogue' || NITE, SLANT = STYLE === 'slant' || CAT;   // Night draws its own page on Catalogue's logic (night.js)
+     // Catalogue runs on Slant's logic with its own light screen (catalogue.js)
    // Slant runs on Coverflow's logic (FLOW) with its own screens (slant.js)
 // TOD's tab on Coverflow: 'floodlights' (big picture + filmstrip) or 'clash' (each game a card in its league's colours)
 let TODLOOK = 'floodlights';
@@ -2026,17 +2034,18 @@ function renderCover(it){
   coverFocus();
 }
 function setStyle(v){
-  STYLE = styleOf(v); COVER = STYLE === 'cover'; FLOW = !COVER; SLANT = STYLE === 'slant' || STYLE === 'catalogue'; CAT = STYLE === 'catalogue'; SL.key = ''; SL.low = false;
+  STYLE = styleOf(v); COVER = STYLE === 'cover'; FLOW = !COVER; NITE = STYLE === 'night'; CAT = STYLE === 'catalogue' || NITE; SLANT = STYLE === 'slant' || CAT; SL.key = ''; SL.low = false;
   mdToggle(false); cmToggle(false); tdToggle(false);
   try { A.setPref('style', STYLE); } catch(e) {}
-  $('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
+  $('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
   if (!COVER && !FLOW) $('stage').classList.remove('hero');
   flBuilt = null; zone = 'apps'; bi = 0; ai = nuvioIdx;
   if (heroPkg && homeItems.length) showHero(homeItems, ''); else renderHero(true);
+  if (NITE) ntHome();
   renderFocus(); tickRender();
 }
 function openStyleMenu(){
-  const opts = [['cover','Cover'], ['flow','Coverflow'], ['slant','Slant'], ['catalogue','Catalogue']];
+  const opts = [['cover','Cover'], ['flow','Coverflow'], ['slant','Slant'], ['catalogue','Catalogue'], ['night','Night']];
   mn.items = opts.map(([v,l]) => [() => (STYLE === v ? '✓  ' : '○  ') + l, () => setStyle(v)]);
   mn.open = true; mn.sub = false; mn.i = Math.max(0, opts.findIndex(o => o[0] === STYLE));
   $('mnT').textContent = 'Style'; $('menu').classList.add('show'); renderMenu();
@@ -2056,6 +2065,7 @@ function flowFocus(){
   [...$('flTabs').children].forEach((el,i) => { el.classList.toggle('on', zone === 'apps' && i === ai); el.classList.toggle('cur', i === Math.min(ai, apps.length - 1)); });
   [...$('flGo').children].forEach((el,i) => el.classList.toggle('on', zone === 'hero' && i === bi));
   if (SLANT) slFocus();
+  if (NITE) ntFocus();
 }
 function flowLayout(){
   const cards = [...$('flShelf').children], cur = cards[h];
@@ -2177,127 +2187,128 @@ async function hlSyncLeague(id, kind){
   if (ok) hs.sync[id] = Date.now();
   return ok;
 }
-// ---------- FotMob (www.fotmob.com/api/data, fetched by A.fmGet): no key and no daily cap, and ONE request = every match of a day in every
-// league. The main source since v1.33: its matches go into the same hs.m cache in Highlightly's shape (ids 'f<id>'; mapped leagues keep
-// Highlightly's league ids and names so weights, filters and table zones still work). Highlightly only runs when FotMob hasn't answered for 3 h.
-const FM_CAN = typeof A.fmGet === 'function';
-const FM_IMG = 'https://images.fotmob.com/image_resources/logo/';
-// FotMob league id -> Highlightly league id (HL_LEAGUES)
-const FM_LG = { 42:2486, 47:33973, 87:119924, 530:170984, 55:115669, 54:67162, 526:10996, 53:52695, 73:3337, 10216:722432, 9468:17804, 536:262041, 57:75672,
-  77:1635, 289:5890, 10242:732644, 78:13549, 9806:5039, 9807:5039, 9808:5039, 9809:5039, 10608:31420, 10196:25463, 10195:28016 };
+// ---------- ESPN (A.esDay / A.esGet): no key and no daily cap known, and ONE request = every match of a day in every league. The main source
+// since v1.61 (FotMob, used before, now asks for a human check). Its matches go into the same hs.m cache in Highlightly's shape (ids 'e<id>', es:1;
+// mapped leagues keep Highlightly's league ids and names so weights, filters and table zones still work). Highlightly runs when ESPN hasn't
+// answered for 3 h, and always for the leagues ESPN lacks (HL_ONLY). League names, and the leagues never shown: espn-leagues.js.
+const ES_CAN = typeof A.esDay === 'function' && typeof ES_LG === 'object';
+const HL_ONLY = new Set([170984, 732644]);   // Botola Pro, Arab Cup
+// ESPN league id -> [Highlightly league id (HL_LEAGUES), ESPN's badge number ('' = Highlightly's badge)]
+const ES_MAP = { 775:[2486,2], 700:[33973,23], 740:[119924,15], 730:[115669,12], 720:[67162,10], 2391:[10996,2391], 710:[52695,9], 776:[3337,2310], 20296:[722432,20296],
+  18000:[17804,''], 21231:[262041,2488], 725:[75672,11], 606:[1635,4], 3908:[5890,76], 5501:[13549,1932], 2395:[5039,2395], 8315:[31420,''], 790:[25463,63], 786:[28016,67] };
 const HL_NAME = { 2486:'UEFA Champions League', 33973:'Premier League', 119924:'La Liga', 170984:'Botola Pro', 115669:'Serie A', 67162:'Bundesliga', 10996:'CAF Champions League',
   52695:'Ligue 1', 3337:'UEFA Europa League', 722432:'UEFA Europa Conference League', 17804:'CAF Confederation Cup', 262041:'Pro League', 75672:'Eredivisie',
   1635:'World Cup', 5890:'Africa Cup of Nations', 732644:'Arab Cup', 13549:'FIFA Club World Cup', 5039:'UEFA Nations League', 31420:'Africa Cup of Nations - Qualification',
   25463:'World Cup - Qualification Africa', 28016:'World Cup - Qualification Europe' };
-const fmCbs = {}; let fmSeq = 0;
-window.onFm = function(cb, code, body){ const f = fmCbs[cb]; delete fmCbs[cb]; if (f) f(code, body); };
-function fmReq(path){
-  return new Promise(res => {
-    if (!FM_CAN) return res(null);
-    const id = 'f' + (++fmSeq), t = setTimeout(() => { delete fmCbs[id]; res(null); }, 45000);
-    fmCbs[id] = (code, body) => { clearTimeout(t); let j = null;
-      if (code === 200) { try { j = JSON.parse(body); } catch(e) {} }
-      if (!j) A.log('fm ' + path + ' -> ' + code + ' ' + String(body).slice(0, 160));
-      res(j); };
-    A.fmGet(path, id);
-  });
-}
-// FotMob status -> Highlightly's state (same rules as MainActivity.fmState, which the alert service uses)
-function fmState(s){
-  s = s || {}; const r = s.reason || {}, lt = s.liveTime || {}, hf = s.halfs || {}, sh = String(lt.short || '').replace(/[’']/g, '').trim();
-  let d = 'Not started', clock = null;
-  if (s.cancelled) d = /postp/i.test(r.long || '') ? 'Postponed' : /aband/i.test(r.long || '') ? 'Abandoned' : 'Cancelled';
-  else if (s.awarded) d = 'Awarded';
-  else if (s.finished) d = /pen/i.test(r.short || '') ? 'Finished after penalties' : /aet/i.test(r.short || '') ? 'Finished after extra time' : 'Finished';
-  else if (s.started) {
-    if (/^HT$/i.test(sh)) d = 'Half time';
-    else if (/pen/i.test(sh)) d = 'Penalties';
-    else { const n = parseInt(sh, 10) || 0; if (/^\d/.test(sh)) clock = sh;
-      d = n > 90 || hf.firstExtraHalfStarted ? 'Extra time' : hf.secondHalfStarted || n > 45 ? 'Second half' : 'First half'; }
-  }
-  const pen = r.penalties || s.penalties;
-  return { description:d, clock, score:{ current: s.started && s.scoreStr ? s.scoreStr : null, penalties: Array.isArray(pen) ? pen.join(' - ') : null } };
-}
-const fmTeam = x => ({ id:'f' + x.id, name:x.name, logo:FM_IMG + 'teamlogo/' + x.id + '.png' });
-function fmSlim(m, L){
-  const fid = L.primaryId || L.id, hid = FM_LG[fid], st = m.status || {};
-  const date = st.utcTime || new Date(m.timeTS || 0).toISOString(), d = new Date(date), kind = (HL_LEAGUES.find(x => x[0] === hid) || [])[2] || 'c';
+const esPic = (kind, n) => `https://a.espncdn.com/combiner/i?img=/i/${kind}/soccer/500/${n}.png&w=200&h=200`;
+const esCbs = {}; let esSeq = 0;
+window.onEs = function(cb, j){ const f = esCbs[cb]; delete esCbs[cb]; if (f) f(j); };
+const esAsk = go => new Promise(res => { if (!ES_CAN) return res(null);
+  const id = 's' + (++esSeq), t = setTimeout(() => { delete esCbs[id]; res(null); }, 60000);
+  esCbs[id] = j => { clearTimeout(t); res(j); }; go(id); });
+const esReq = (path, keep) => esAsk(id => A.esGet(path, keep, id));
+// ESPN's days run on New York time
+const esDf = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit' });
+const esDayOf = (c => t => { let v = c.get(t); if (!v) { if (c.size > 3000) c.clear(); c.set(t, v = esDf.format(t)); } return v; })(new Map());
+const ES_ROUND = /round-of-\d+|quarterfinal|semifinal|^final$|third-place|play-?off/i;
+function esSlim(x, day){
+  const map = ES_MAP[x.l], hid = map && map[0], lg = ES_LG[x.l] || [], d = new Date(x.date), kind = (HL_LEAGUES.find(y => y[0] === hid) || [])[2] || 'c';
+  const note = String(x.note || ''), cut = note.indexOf(', '), rd = cut > 0 ? note.slice(cut + 2).replace(/^.* - (?=Group)/, '') : ES_ROUND.test(x.slug) ? (x.slug[0].toUpperCase() + x.slug.slice(1)).replace(/-+/g, ' ') : '';
   const season = kind === 'n' ? d.getFullYear() : d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
-  return { id:'f' + m.id, fm:1, date, round:String(m.tournamentStage || ''),
-    league:{ id:hid || 'f' + fid, fid, name:HL_NAME[hid] || L.name, logo:FM_IMG + 'leaguelogo/' + fid + '.png', season },
-    homeTeam:fmTeam(m.home), awayTeam:fmTeam(m.away), state:fmState(st) };
+  const team = t => ({ id:t.id, name:t.name, logo:t.logo ? esPic('teamlogos', t.id.slice(1)) : '' });
+  return { id:x.id, es:1, ed:day, date:d.toISOString(), round:rd,
+    league:{ id:hid || 'e' + x.l, eid:x.l, name:HL_NAME[hid] || lg[1] || note.split(', ')[0], season,
+      logo:!map ? '' : map[1] ? esPic('leaguelogos', map[1]) : `https://highlightly.net/soccer/images/leagues/${hid}.png` },
+    homeTeam:team(x.h), awayTeam:team(x.a), state:x.state };
 }
-// one FotMob day replaces every cached match of that day (Highlightly's too: no doubles); other leagues only for favourite teams
-function fmTake(day, j){
-  for (const k in hs.m) if (lday(Date.parse(hs.m[k].date)) === day) delete hs.m[k];
-  for (const L of j.leagues || []) {
-    const mapped = !!FM_LG[L.primaryId || L.id];
-    for (const m of L.matches || []) {
-      if (!m.home || !m.away) continue;
-      const x = fmSlim(m, L);
-      if (hlAdult(x) && (mapped || isFavMatch(x))) hs.m[x.id] = x;
-    }
+// one ESPN day replaces every cached match of that day (Highlightly's too: no doubles), except the leagues only Highlightly has.
+// Other leagues only for favourite teams. Clubs with the same name exist (women's teams, Ecuador's Barcelona), so there a team followed under an
+// ESPN id must match by id; teams followed before v1.61 get their ESPN id the first time they show up in one of the big leagues.
+function esTake(day, list){
+  for (const k in hs.m) { const m = hs.m[k]; if (!HL_ONLY.has(m.league.id) && (m.es ? m.ed : esDayOf(Date.parse(m.date))) === day) delete hs.m[k]; }
+  let moved = false;
+  const men = list.filter(x => !ES_NO.has(x.l));
+  for (const x of men) {
+    if (!ES_MAP[x.l]) continue;
+    const m = esSlim(x, day); if (!hlAdult(m)) continue;
+    hs.m[m.id] = m;
+    for (const t of [m.homeTeam, m.awayTeam]) for (const f of FAV) if (!/^e/.test(f.id) && favKey(f.name) === favKey(t.name) && !FAV.some(y => y.id === t.id)) { f.id = t.id; f.name = t.name; f.logo = t.logo || f.logo; moved = true; }
   }
+  if (moved) saveFav();
+  const mine = t => FAV.some(f => /^e/.test(f.id) ? f.id === t.id : favKey(f.name) !== '' && favKey(f.name) === favKey(t.name));
+  for (const x of men) if (!ES_MAP[x.l] && (mine(x.h) || mine(x.a))) { const m = esSlim(x, day);
+    if (hlAdult(m) && (ES_LG[x.l] || !/ncaa|nwsl|reina|\bw\b|women|u1\d|u2\d/i.test(x.note + ' ' + x.slug))) hs.m[m.id] = m; }
 }
-const fmFresh = () => FM_CAN && Date.now() - (hs.fmOk || 0) < 3*36e5;
-let fmRunning = false;
+// a badge that doesn't exist: an empty place, not a broken picture (the same <img> may get another badge later)
+const esBadge = e => { const i = e.target; if (i && i.tagName === 'IMG' && !i.onerror && (!i.getAttribute('src') || /espncdn\.com|highlightly\.net|fotmob\.com/.test(i.src))) i.style.visibility = e.type === 'error' ? 'hidden' : ''; };
+document.addEventListener('error', esBadge, true); document.addEventListener('load', esBadge, true);
+// left over from FotMob
+if (hs.fmOk || hs.fday) { delete hs.fmOk; delete hs.fday; for (const k in hs.m) if (hs.m[k].fm) delete hs.m[k]; }
+const esFresh = () => ES_CAN && Date.now() - (hs.esOk || 0) < 3*36e5;
+let esRunning = false;
 // days -4..+7: a day with a live match every minute while Matchday is open (3 min otherwise), today every 15 min,
 // tomorrow hourly, later days every 6 h, past days until they've been read 3 h after midnight
-async function fmTick(visible){
-  if (!FM_CAN || fmRunning) return fmFresh();
-  fmRunning = true;
+async function esTick(visible){
+  if (!ES_CAN || esRunning) return esFresh();
+  esRunning = true;
   try {
-    hs.fday = hs.fday || {};
+    hs.eday = hs.eday || {};
     const now = Date.now(), liveDays = new Set();
     for (const m of Object.values(hs.m)) { const t = Date.parse(m.date);
-      if (now >= t - 10*6e4 && now <= t + 150*6e4 && !HL_DONE.test(m.state.description) && !HL_OFF.test(m.state.description)) liveDays.add(lday(t)); }
+      if (m.es && now >= t - 10*6e4 && now <= t + 150*6e4 && !HL_DONE.test(m.state.description) && !HL_OFF.test(m.state.description)) liveDays.add(m.ed); }
     const want = [];
-    for (let k = -4; k <= 7; k++) {
-      const d = lday(now + k*864e5), last = hs.fday[d] || 0, end = new Date(d + 'T23:59:59').getTime();
+    for (const k of [0, 1, 2, -1, 3, 4, 5, 6, 7, -2, -3, -4]) {
+      const d = esDayOf(now + k*864e5), last = hs.eday[d] || 0, end = Date.parse(d + 'T23:59:59Z') + 5*36e5;
       const max = liveDays.has(d) ? (visible ? 55e3 : 3*6e4) : k < 0 ? (last > end + 3*36e5 ? Infinity : 30*6e4) : k === 0 ? 15*6e4 : k === 1 ? 60*6e4 : 6*36e5;
-      if (now - last > max) want.push(d);
+      if (now - last > max && !want.includes(d)) want.push(d);
     }
     let ok = 0, bad = 0;
     for (const d of want) {
-      const j = await fmReq(`matches?date=${d.replace(/-/g, '')}&timezone=${encodeURIComponent(TZ)}`);
-      if (!j || !Array.isArray(j.leagues)) { if (++bad >= 2) break; continue; }
-      ok++; hs.fday[d] = Date.now(); fmTake(d, j);
+      const l = await esAsk(id => A.esDay(d, id));
+      if (!Array.isArray(l)) { if (++bad >= 2) break; continue; }
+      ok++; hs.eday[d] = Date.now(); esTake(d, l); mdChanged();
     }
-    if (ok) { hs.fmOk = Date.now(); mdChanged(); }
-    for (const k in hs.fday) if (now - hs.fday[k] > 8*864e5) delete hs.fday[k];
-  } catch(e) { A.log('fmTick ' + e); }
-  finally { fmRunning = false; }
-  return fmFresh();
+    if (ok) hs.esOk = Date.now();
+    for (const k in hs.eday) if (now - hs.eday[k] > 8*864e5) delete hs.eday[k];
+  } catch(e) { A.log('esTick ' + e); }
+  finally { esRunning = false; }
+  return esFresh();
 }
-// a FotMob table (tltable) -> our groups; one table, or one per group (cups)
-function fmGroups(j){
-  const d = ((Array.isArray(j) ? j[0] : j) || {}).data || {};
-  const tabs = Array.isArray(d.tables) && d.tables.length ? d.tables.map(x => ({ name:x.leagueName || '', all:(x.table || {}).all || [] })) : [{ name:'', all:(d.table || {}).all || [] }];
-  return tabs.map(g => ({ name:g.name, rows:g.all.map(r => ({ p:r.idx, pts:r.pts, id:'f' + r.id, n:r.name, logo:FM_IMG + 'teamlogo/' + r.id + '.png', g:r.played || 0, gd:r.goalConDiff || 0 })) }));
+// an ESPN table -> our groups; one table, or one per group (cups)
+function esGroups(j){
+  const c = (j && j.children) || [];
+  return c.map(g => ({ name:c.length > 1 ? String(g.name || '').replace(/^.* - /, '') : '', rows:((g.standings || {}).entries || []).map(r => {
+    const v = n => +((r.stats || []).find(s => s.name === n) || {}).value || 0, t = r.team || {};
+    return { p:v('rank'), pts:v('points'), id:'e' + t.id, n:t.displayName, logo:esPic('teamlogos', t.id), g:v('gamesPlayed'), gd:v('pointDifferential') }; }).sort((a, b) => a.p - b.p) }));
 }
-// FotMob's lineup (players placed on a pitch) -> Highlightly's lines, keeper first
-function fmLineup(j){
-  const L = j && j.content && j.content.lineup;
-  if (!L || /predict/i.test(L.lineupType || '') || !L.homeTeam || !(L.homeTeam.starters || []).length) return null;
-  const side = t => { const rows = {};
-    (t.starters || []).forEach(p => { const v = p.verticalLayout || {}, k = Math.round((v.y || 0) * 20); (rows[k] = rows[k] || []).push({ x:v.x || 0, y:v.y || 0, number:p.shirtNumber, name:p.lastName || p.name, id:p.id, r:(p.performance && p.performance.rating) || 0 }); });
-    return { name:t.name, formation:t.formation || '', logo:FM_IMG + 'teamlogo/' + t.id + '.png', coach:(t.coach && t.coach.name) || '',
-      initialLineup:Object.keys(rows).map(Number).sort((a, b) => a - b).map(k => rows[k].sort((a, b) => a.x - b.x)) }; };
-  return { homeTeam:side(L.homeTeam), awayTeam:side(L.awayTeam || {}) };
+// ESPN's line-up (each player has a position such as CD-L) -> Highlightly's lines, keeper first, from the team's right flank to its left
+function esLineup(j){
+  const line = p => /^G/.test(p) ? 0 : /^(CD|CB|SW|LB|RB|D$)/.test(p) ? 1 : /^(LWB|RWB|WB|DM)/.test(p) ? 2 : /^(CM|LM|RM|M$)/.test(p) ? 3 : /^AM/.test(p) ? 4 : 5;
+  const side = p => /^R/.test(p) ? 0 : /-R$/.test(p) ? 1 : /-L$/.test(p) ? 3 : /^L/.test(p) ? 4 : 2;
+  const one = t => {
+    const ps = ((t && t.roster) || []).filter(p => p.starter).map(p => { const a = p.athlete || {}, ab = String((p.position || {}).abbreviation || '');
+      return { number:p.jersey, name:a.lastName || a.displayName || '', l:line(ab), s:side(ab) }; });
+    if (ps.length < 11) return null;
+    const out = ps.filter(p => p.l > 0).sort((a, b) => a.l - b.l || a.s - b.s), f = String(t.formation || '').split('-').map(Number), rows = [ps.filter(p => p.l === 0)];
+    if (f.length > 1 && f.reduce((a, b) => a + b, 0) === out.length) for (const n of f) rows.push(out.splice(0, n)); else for (let l = 1; l <= 5; l++) rows.push(out.filter(p => p.l === l));
+    return { name:t.team.displayName, formation:t.formation || '', logo:esPic('teamlogos', t.team.id), coach:'',
+      initialLineup:rows.filter(r => r.length).map(r => r.sort((a, b) => a.s - b.s).map(p => ({ number:p.number, name:p.name }))) }; };
+  const R = (j && j.rosters) || [], H = one(R.find(x => x.homeAway === 'home')), W = one(R.find(x => x.homeAway === 'away'));
+  return H && W ? { rl:1, homeTeam:H, awayTeam:W } : null;   // rl: every line starts at the right flank
 }
 
 let hlRunning = false;
 async function hlTick(visible){
-  if ((!HL_CAN && !FM_CAN) || hlRunning) return; hlRunning = true;
+  if ((!HL_CAN && !ES_CAN) || hlRunning) return; hlRunning = true;
   try {
-    const fm = await fmTick(visible);
+    const es = await esTick(visible), ours = id => !es || HL_ONLY.has(id);   // with ESPN answering, Highlightly only looks after the leagues ESPN lacks
     const now = Date.now();
-    if (!fm && HL_CAN) {   // Highlightly fallback: FotMob hasn't answered for 3 hours
+    if (HL_CAN) {
     // 1. live matches (every 8 min while this screen is open) and matches that ended since we last looked
     const need = {};
     for (const m of Object.values(hs.m)) {
       const t = Date.parse(m.date), st = m.state.description;
-      if (HL_OFF.test(st) || HL_DONE.test(st)) continue;
+      if (m.es || !ours(m.league.id) || HL_OFF.test(st) || HL_DONE.test(st)) continue;
       const live = now >= t - 10*6e4 && now <= t + 135*6e4, ended = now > t + 135*6e4 && now - t < 4*864e5;
       if (!(live && visible) && !ended) continue;
       const key = m.league.id + '|' + lday(t), last = hs.day[key] || 0;
@@ -2311,14 +2322,14 @@ async function hlTick(visible){
       if (j) { (j.data || []).forEach(m => { if (hlAdult(m)) hs.m[m.id] = hlSlim(m); }); mdChanged(); }
     }
     // 2. season schedules, oldest first (never-synced big leagues lead), a dozen requests per run
-    const order = HL_LEAGUES.filter(([id,,k]) => now - (hs.sync[id] || 0) > (k === 'n' ? 7 : 4) * 864e5)
+    const order = HL_LEAGUES.filter(([id,,k]) => ours(id) && now - (hs.sync[id] || 0) > (k === 'n' ? 7 : 4) * 864e5)
       .sort((a, b) => (hs.sync[a[0]] || 0) - (hs.sync[b[0]] || 0) || (a[2] === 'n') - (b[2] === 'n') || b[1] - a[1]);
     let budget = 12;
     for (const [id,,k] of order) {
       if (budget <= 0 || hlLeft() <= HL_KEEP) break;
       const n0 = hlN; await hlSyncLeague(id, k); budget -= Math.max(1, hlN - n0); mdChanged();
     }
-    if (FAV.length) await hlSyncFavs();
+    if (FAV.length && !es) await hlSyncFavs();
     }
     // 3. yesterday's highlight videos, once a day (the free plan only has some leagues)
     const yd = lday(now - 864e5);
@@ -2331,7 +2342,7 @@ async function hlTick(visible){
         mdChanged();
       }
     }
-    // 4. highlight videos from YouTube for finished matches (favourite teams' other competitions: FotMob's days have them, else step 2)
+    // 4. highlight videos from YouTube for finished matches (favourite teams' other competitions: ESPN's days have them, else step 2)
     await hlFindYt(visible ? 4 : 2);
     for (const k in hs.m) if (Date.parse(hs.m[k].date) < now - 5*864e5) delete hs.m[k];
     for (const k in hs.day) if (now - hs.day[k] > 6*864e5) delete hs.day[k];
@@ -2403,7 +2414,7 @@ function mdRows(){
       <div class="md-sc${live ? '' : ' md-vs'}">${live ? `${esc(h)}–${esc(a)}` : 'VS'}</div>
       <div class="md-tm"><img src="${esc(m.awayTeam.logo)}" alt=""><span>${esc(m.awayTeam.name)}</span></div></div>`;
   });
-  $('mdRows').innerHTML = html || `<div class="md-msg">${!HL_CAN ? 'Football data needs the Lion Home app.' : (Object.keys(hs.sync).length || hs.fmOk) ? 'No big matches in the next days.' : 'Loading this week\'s matches…'}</div>`;
+  $('mdRows').innerHTML = html || `<div class="md-msg">${!HL_CAN ? 'Football data needs the Lion Home app.' : (Object.keys(hs.sync).length || hs.esOk) ? 'No big matches in the next days.' : 'Loading this week\'s matches…'}</div>`;
   mdScroll();
 }
 function mdScroll(){
@@ -2452,8 +2463,8 @@ function mdCards(){
 }
 function mdRail(){ $('mdCards').style.transform = `translateX(${-Math.max(0, md.ri - 2) * 422}px)`; }
 function mdNote(){
-  const at = Math.max(0, ...Object.values(hs.sync), ...Object.values(hs.day), ...Object.values(hs.fday || {}));
-  $('mdNote').textContent = fmFresh() ? 'FotMob' + (at ? ' · updated ' + mdHm(at) : '')
+  const at = Math.max(0, ...Object.values(hs.sync), ...Object.values(hs.day), ...Object.values(hs.eday || {}));
+  $('mdNote').textContent = esFresh() ? 'ESPN' + (at ? ' · updated ' + mdHm(at) : '')
     : 'Highlightly' + (at ? ' · updated ' + mdHm(at) : '') + ' · ' + hlLeft() + ' requests left today';
 }
 function mdFocus(){
@@ -2484,13 +2495,13 @@ function mdPlay(h){
 function mdPanel(kind, html){ if (!md.panel) md.prev = md.z === 'panel' ? md.prev : md.z; md.panel = { kind, html }; md.py = 0; md.z = 'panel'; mdRows(); mdFocus(); }
 function mdClose(){ md.panel = null; md.z = md.prev || 'btns'; mdRows(); mdFocus(); }
 async function mdStandings(m){
-  const key = (m.fm ? 'f' + m.league.fid : m.league.id) + '|' + m.league.season; let t = hs.tab[key];
+  const key = (m.es ? 'e' + m.league.eid : m.league.id) + '|' + m.league.season; let t = hs.tab[key];
   mdPanel('table', '<div class="md-msg">Loading the table…</div>');
-  if (m.fm && (!t || Date.now() - t.at > 3*36e5)) {
-    const j = await fmReq(`tltable?leagueId=${m.league.fid}`), groups = j ? fmGroups(j) : [];
+  if (m.es && ES_LG[m.league.eid] && (!t || Date.now() - t.at > 3*36e5)) {
+    const groups = esGroups(await esReq(`v2/sports/soccer/${ES_LG[m.league.eid][0]}/standings`, 'children,name,standings,entries,team,id,displayName,stats,value'));
     if (groups.some(g => g.rows.length)) { t = hs.tab[key] = { at:Date.now(), groups }; hlSave(); }
   }
-  if (!m.fm && (!t || Date.now() - t.at > 6*36e5)) {
+  if (!m.es && (!t || Date.now() - t.at > 6*36e5)) {
     const j = hlLeft() > 1 ? await hlReq(`standings?leagueId=${m.league.id}&season=${m.league.season}`) : null;
     if (j && j.groups) { t = hs.tab[key] = { at:Date.now(), groups:j.groups.map(g => ({ name:g.name, rows:(g.standings || []).map(r => ({ p:r.position, pts:r.points,
       id:r.team.id, n:r.team.name, logo:r.team.logo, g:(r.total || {}).games || 0, gd:((r.total || {}).scoredGoals || 0) - ((r.total || {}).receivedGoals || 0) })) })) }; hlSave(); }
@@ -2549,7 +2560,7 @@ async function mdLineups(m){
   mdPanel('lineup', '<div class="md-msg">Loading the lineups…</div>');
   let j = mdLu[m.id];
   if (!j || (!HL_DONE.test(m.state.description) && Date.now() - j.at > 10*6e4)) {
-    const r = m.fm ? fmLineup(await fmReq(`matchDetails?matchId=${String(m.id).slice(1)}`)) : hlLeft() > 1 ? await hlReq(`lineups/${m.id}`) : null;
+    const r = m.es ? esLineup(await esReq(`site/v2/sports/soccer/all/summary?event=${m.id.slice(1)}`, 'rosters,homeAway,team,id,displayName,formation,roster,starter,jersey,athlete,lastName,position,abbreviation')) : hlLeft() > 1 ? await hlReq(`lineups/${m.id}`) : null;
     if (r && r.homeTeam && (r.homeTeam.initialLineup || []).length) j = mdLu[m.id] = { at:Date.now(), d:r };
   }
   if (!md.panel || md.panel.kind !== 'lineup') return;
@@ -2564,7 +2575,7 @@ function luHtml(d, m){
   const half = (t, home) => {
     const lines = (t.initialLineup || []).filter(l => l && l.length), k = lines.length;
     return lines.map((line, i) => {
-      const y = 5.5 + i * (37 / Math.max(1, k - 1)), top = home ? 100 - y : y, ps = home ? line : [...line].reverse();
+      const y = 5.5 + i * (37 / Math.max(1, k - 1)), top = home ? 100 - y : y, ps = home === !d.rl ? line : [...line].reverse();
       return ps.map((p, j) => `<div class="lu-p${home ? ' lu-h' : ''}" style="left:${((j + 1) / (ps.length + 1) * 100).toFixed(2)}%;top:${top.toFixed(2)}%">`
         + `<b>${p.number != null ? esc(p.number) : ''}</b><span>${esc(sur(p.name))}</span></div>`).join('');
     }).join('');
@@ -2792,7 +2803,7 @@ const ttSur = n => { n = String(n || '').trim(); if (n.length <= 16) return n; c
 const ttXI = t => `<div class="tt-lu">${((t && t.initialLineup) || []).filter(l => l && l.length).map(line =>
   `<div class="g">${line.map(x => `<div><span>${x.number != null ? esc(x.number) : ''}</span><span>${esc(ttSur(x.name))}</span></div>`).join('')}</div>`).join('')}</div>`;
 // lineups, drawn like the table: formations where the places go, the two XIs as quiet columns
-// players from the lineup lines (keeper first): FotMob gives x (0 = the team's right flank) and y (own goal 0.1 → attack 0.87); others are spread evenly
+// players from the lineup lines (keeper first): spread evenly from the team's right flank (0) to its left; a source may give its own x and y (own goal 0.1 → attack 0.87)
 function luXI(t){
   const lines = ((t && t.initialLineup) || []).filter(l => l && l.length), k = lines.length, out = [];
   lines.forEach((line, i) => line.forEach((p, j) => out.push({ n:p.number != null ? String(p.number) : '', nm:ttSur(p.name),
@@ -3096,7 +3107,7 @@ function cmRender(){
   const m = cm.list[cm.h], seq = ++cmSeq;
   if (!m) {
     cm.btns = []; $('cmG').textContent = 'MATCHDAY'; $('cmK').textContent = mdLabel(); $('cmK').className = 'cm-k';
-    $('cmT').textContent = !HL_CAN ? 'Football needs the Lion Home app' : (Object.keys(hs.sync).length || hs.fmOk) ? 'No big matches this week' : 'Loading this week’s matches…';
+    $('cmT').textContent = !HL_CAN ? 'Football needs the Lion Home app' : (Object.keys(hs.sync).length || hs.esOk) ? 'No big matches this week' : 'Loading this week’s matches…';
     $('cmM').textContent = ''; $('cmGo').innerHTML = `<span>Open ${mdLabel()} →</span>`; $('cmAlso').innerHTML = ''; $('cmS').innerHTML = '';
     cm.btns = [[`Open ${mdLabel()}`, () => A.launch(MPKG)]]; return;
   }
@@ -3148,12 +3159,21 @@ function cmKey(k){
 // ---------- Favourite teams: their matches lead every list, every competition is followed (cups, friendlies), and the
 // alert service (AlertService.java) shows kick-off / goal / full-time cards over whatever app is open.
 let FAV = (() => { try { const v = JSON.parse(A.getPref('favTeams') || '[]'); return Array.isArray(v) ? v : []; } catch(e) { return []; } })();
-// FotMob ('f…') and Highlightly ids differ for the same club, so a followed team also matches by its cleaned-up name
+// ESPN ('e…'), FotMob ('f…', before v1.61) and Highlightly ids differ for the same club, so a followed team also matches by its cleaned-up name
 // both are asked thousands of times when a football screen is built: remember the answers
 const memo = (f, max = 4000) => { const c = new Map(); return k => { let v = c.get(k); if (v === undefined) { if (c.size > max) c.clear(); c.set(k, v = f(k)); } return v; }; };
 const dayOf = memo(d => lday(Date.parse(d)));
-const favKey = memo(n => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ')
-  .split(' ').filter(w => w && !/^(fc|cf|afc|sc|ac|club|cd|ud|sd|ss|ssc|as|the|de|calcio)$/.test(w)).join(' '));
+// what other sources call a club -> ESPN's name for it (both cleaned up)
+const FAV_SAME = Object.fromEntries(`inter,inter milan>internazionale|tottenham,spurs>tottenham hotspur|newcastle>newcastle united|brighton>brighton and hove albion|leeds>leeds united|ipswich>ipswich town
+hull>hull city|coventry>coventry city|wolves,wolverhampton>wolverhampton wanderers|west ham>west ham united|leicester>leicester city|nottingham,nottm forest>nottingham forest|man united,man utd>manchester united|man city>manchester city
+bayern,bayern munchen>bayern munich|koln,1 koln,1 cologne>cologne|union berlin>1 union berlin|hamburg,hamburger sv>hamburg sv|mainz 05,1 mainz 05,fsv mainz 05>mainz|monchengladbach,borussia m gladbach>borussia monchengladbach
+leverkusen>bayer leverkusen|dortmund>borussia dortmund|stuttgart>vfb stuttgart|hoffenheim,1899 hoffenheim>tsg hoffenheim|leipzig>rb leipzig|bremen>werder bremen|frankfurt>eintracht frankfurt|paderborn>paderborn 07
+athletic bilbao>athletic|celta>celta vigo|betis>real betis|deportivo alaves>alaves|deportivo la coruna>deportivo|rayo>rayo vallecano|racing,racing de santander>racing santander
+psg,paris sg>paris saint germain|rennes,stade rennes>stade rennais|auxerre>aj auxerre|stade brestois 29,stade brestois,stade brest 29>brest|olympique marseille>marseille|olympique lyonnais,olympique lyon>lyon|rc lens>lens|losc,losc lille,lille osc>lille|ogc nice>nice|rc strasbourg alsace,rc strasbourg>strasbourg
+hellas verona>verona|raja,raja ca,raja athletic>raja casablanca|wydad,wydad ca,wydad athletic>wydad casablanca|far rabat,asfar,asfar rabat>far|berkane,rs berkane,renaissance berkane>rsb berkane|esperance,esperance tunis,es tunis>esperance sportive tunis
+ajax>ajax amsterdam|feyenoord>feyenoord rotterdam|psv>psv eindhoven|sporting,sporting lisbon>sporting cp`.split(/[|\n]/).flatMap(x => { const [v, n] = x.split('>'); return v.split(',').map(k => [k, n]); }));
+const favKey = memo(n => { const k = String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ')
+  .split(' ').filter(w => w && !/^(fc|cf|afc|sc|ac|club|cd|ud|sd|ss|ssc|as|the|de|calcio)$/.test(w)).join(' '); return FAV_SAME[k] || k; });
 const isFav = t => !!t && FAV.some(f => f.id === t.id || (favKey(f.name) !== '' && favKey(f.name) === favKey(t.name)));
 const sameMatch = (a, b) => !!a && !!b && (a.id === b.id || (dayOf(a.date) === dayOf(b.date)
   && favKey(a.homeTeam.name) === favKey(b.homeTeam.name) && favKey(a.awayTeam.name) === favKey(b.awayTeam.name)));
@@ -3199,9 +3219,18 @@ function syncAlerts(){
   if (!CAN_ALERT) return;
   const now = Date.now(), list = alertsOn() ? Object.values(hs.m).filter(m => hlAdult(m) && isFavMatch(m) && !HL_DONE.test(m.state.description) && !HL_OFF.test(m.state.description)
     && Date.parse(m.date) > now - 3*36e5 && Date.parse(m.date) < now + 7*864e5).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 20)
-    .map(m => ({ id:String(m.id), src:m.fm ? 'fm' : '', lid:String(m.league.id), day:lday(Date.parse(m.date)), t:Date.parse(m.date), h:m.homeTeam.name, a:m.awayTeam.name,
+    .map(m => ({ id:String(m.id), src:m.es ? 'es' : '', lid:String(m.league.id), day:m.es ? m.ed : lday(Date.parse(m.date)), t:Date.parse(m.date), h:m.homeTeam.name, a:m.awayTeam.name,
       hl:m.homeTeam.logo, al:m.awayTeam.logo, lg:m.league.name })) : [];
   try { A.setAlerts(JSON.stringify(list)); } catch(e) {}
+}
+// Highlightly's own number for a followed team (ours are ESPN's): looked up once by name, remembered (a month when it isn't found)
+async function hlTeamId(t){
+  if (/^\d+$/.test(t.id)) return t.id;
+  hs.hid = hs.hid || {}; const k = favKey(t.name), c = hs.hid[k];
+  if (c && (c.id || Date.now() - c.at < 30*864e5)) return c.id;
+  const j = await hlReq('teams?limit=20&name=' + encodeURIComponent(t.name)); if (!j) return 0;
+  const x = (j.data || []).find(x => !HL_WOMEN.test(x.name) && favKey(x.name) === k);
+  hs.hid[k] = { id:x ? x.id : 0, at:Date.now() }; return hs.hid[k].id;
 }
 // every competition of a favourite team (cups, friendlies, national teams): 2 requests per team every 4 days
 async function hlSyncFavs(){
@@ -3209,9 +3238,10 @@ async function hlSyncFavs(){
   const n = new Date(), y = n.getFullYear(), eu = n.getMonth() >= 6 ? y : y - 1, lo = Date.now() - 5*864e5, hi = Date.now() + 12*864e5;
   for (const t of FAV) {
     if (Date.now() - (hs.fsync[t.id] || 0) < 4*864e5 || hlLeft() <= HL_KEEP) continue;
+    const tid = await hlTeamId(t); if (!tid) continue;
     let ok = true;
     for (const side of ['homeTeamId', 'awayTeamId']) for (const season of [...new Set([eu, y])]) {
-      const j = ok ? await hlReq(`matches?${side}=${t.id}&season=${season}&limit=100` + hlTz()) : null;
+      const j = ok ? await hlReq(`matches?${side}=${tid}&season=${season}&limit=100` + hlTz()) : null;
       if (!j) { ok = false; continue; }
       (j.data || []).forEach(m => { const ts = Date.parse(m.date); if (ts >= lo && ts <= hi && hlAdult(m)) hs.m[m.id] = hlSlim(m); });
     }
@@ -3379,7 +3409,7 @@ function renderHero(force){
   schedule();
 }
 function schedule(){
-  clearTimeout(timer); if (MD || CMD) return;
+  clearTimeout(timer); if (MD || CMD || EC || NITE) return;
   timer = setTimeout(()=>{ if (zone !== 'hero' && items.length > 1) { h = (h+1) % items.length; renderHero(); } else schedule(); }, 9000);
 }
 // hero item kind: Continue Watching (any app) / Nuvio channel pick / Trending (Cinemeta)
@@ -3440,6 +3470,7 @@ function renderFocus(){
   appEls.forEach((el,i)=>el.classList.toggle('on', zone==='apps' && i===ai));
   if (COVER) coverFocus();
   if (FLOW) flowFocus();
+  if (EC) ecFocus();
 }
 let toastT;
 // Cover: a cream clipping under the contents; Coverflow: a card in the bottom-right corner ("Title · second line" splits in two there)
@@ -3516,8 +3547,11 @@ window.onRemote = function(k){
   if (pk.open) { pickerKey(k); return; }
   if (mn.open) { menuKey(k); return; }
   if (k==='menu' || (k==='hold' && zone==='apps')) { lsOpen('set'); return; }
+  if (EC && zone !== 'apps') { ecKey(k); renderFocus(); return; }
+  if (EC && !NITE && ecDock(k)) { renderFocus(); return; }
   if (k==='hold' && zone==='hero' && (COVER || FLOW) && !MD && !CMD && !TD && items[h] && mlCanSave(items[h]) && !items[h].cont) { mlToggle(items[h]); renderFocus(); return; }
   if (k==='hold') k = 'ok';
+  if (NITE) { ntKey(k); renderFocus(); return; }
   if (COVER) { coverKey(k); renderFocus(); return; }
   if (FLOW) { flowKey(k); renderFocus(); return; }
   if (zone === 'apps') {
@@ -3663,7 +3697,7 @@ window.onAmbientResult =(ok, on) => toast(ok ? (on ? 'Ambient screen is on' : 'A
 // ---------- hold-OK menu
 const mn = { open:false, i:0, items:[] };
 function openMenu(){
-  mn.items = [['Search', ()=>openSearch()], ['Choose dock apps', ()=>openPicker()], ...(nuvioInDock() ? [] : [['Hero shows…', ()=>openHeroSrc()]]), [() => 'Style: ' + ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue'})[STYLE] + '…', ()=>openStyleMenu()]];
+  mn.items = [['Search', ()=>openSearch()], ['Choose dock apps', ()=>openPicker()], ...(nuvioInDock() ? [] : [['Hero shows…', ()=>openHeroSrc()]]), [() => 'Style: ' + ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night'})[STYLE] + '…', ()=>openStyleMenu()]];
   if (FLOW && !SLANT && apps.some(a => a.pkg === TOD)) mn.items.push([() => 'TOD look: ' + (TODLOOK === 'clash' ? 'Club clash' : 'Floodlights') + '…', ()=>openTodLookMenu()]);
   if (hasSportzX() || FAV.length) mn.items.push(['Favourite teams & alerts…', ()=>openFavMenu()]);
   if ((hasSportzX() || FAV.length) && FLOW && !SLANT) mn.items.push([() => 'Live score: ' + (tickPos() === 'logo' ? 'Beside the logo' : 'Bottom corner'), ()=>toggleTickPos()]);   // Cover: always the scoreboard by the logo
@@ -3780,7 +3814,7 @@ const lsMpLine = () => { let m = {}; try { m = typeof A.mpTaste === 'function' ?
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
-  { id:'look', g:'◐', name:'Look', val:() => ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue'})[STYLE] },
+  { id:'look', g:'◐', name:'Look', val:() => ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night'})[STYLE] },
   { id:'dock', g:'▭', name:'Dock', val:() => { const n = apps.filter(a => !a.virtual).length; return n ? n + (n > 1 ? ' apps' : ' app') : 'Empty'; } },
   { id:'foot', g:'◎', name:'Football', val:() => FAV.length ? FAV.length + (FAV.length > 1 ? ' teams' : ' team') : 'No teams' },
   { id:'pray', g:'☾', name:'Prayer times', val:() => { const p = lsPray(); return !p ? '' : p.on ? p.city : 'Off'; } },
@@ -3810,6 +3844,7 @@ function lsClose(){
   ls.open = false; su.open = false; ls.sub = null; ls.dk = null;
   $('lset').classList.remove('show');
   zone = 'apps'; if (ai > apps.length - 1) ai = Math.max(0, apps.length - 1);
+  if (NITE && ls.mode === 'setup') ntHome();
   renderFocus(); dockFocus();
 }
 // setup: go to step n (6 = Done)
@@ -3820,7 +3855,7 @@ function lsGo(n){
   if (n === 5) { su.open = true; su.i = 0; su.msg = ''; su.undo = false; su.wifi = false; refreshSetup(); }
   if (n === 6 && CAN_SETUP && !A.isHomeSetUp() && typeof A.askListings === 'function') A.askListings();
   ls.zone = n === 2 ? 'dock' : (n === 1 || n === 3 || n === 4) ? 'pane' : 'btns';
-  if (n === 1) ls.i = CAT ? 3 : SLANT ? 2 : COVER ? 1 : 0;
+  if (n === 1) ls.i = NITE ? 4 : CAT ? 3 : SLANT ? 2 : COVER ? 1 : 0;
   lsBuild();
 }
 function lsSub(s){
@@ -3865,7 +3900,8 @@ function lsLookRows(){
     { t:'Coverflow', s:'Your shows as a shelf of posters you flip through', v: FLOW && !SLANT ? '✓  In use' : '', act:() => { if (STYLE !== 'flow') setStyle('flow'); } },
     { t:'Cover', s:'Each app laid out like a magazine page', v: COVER ? '✓  In use' : '', act:() => { if (!COVER) setStyle('cover'); } },
     { t:'Slant', s:'Leaning full-height pictures, with your evening along the bottom', v: SLANT && !CAT ? '✓  In use' : '', act:() => { if (STYLE !== 'slant') setStyle('slant'); } },
-    { t:'Catalogue', s:'A light gallery: one framed picture, the details beside it, made to stay smooth on older boxes', v: CAT ? '✓  In use' : '', act:() => { if (!CAT) setStyle('catalogue'); } },
+    { t:'Catalogue', s:'A light gallery: one framed picture, the details beside it, made to stay smooth on older boxes', v: CAT && !NITE ? '✓  In use' : '', act:() => { if (STYLE !== 'catalogue') setStyle('catalogue'); } },
+    { t:'Night', s:'Black, one big black-and-white picture, your apps on the left', v: NITE ? '✓  In use' : '', act:() => { if (!NITE) setStyle('night'); } },
   ];
 }
 function lsExtrasRows(){
@@ -3961,7 +3997,7 @@ function lsSecDef(id){
   if (id === 'look') {
     const rows = lsLookRows();
     if (FLOW && !SLANT && apps.some(a => a.pkg === TOD)) rows.push({ t:'TOD look', s:'How the TOD screen shows the games', v:(TODLOOK === 'clash' ? 'Club clash' : 'Floodlights') + '  ›', act:() => setTodLook(TODLOOK === 'clash' ? '' : 'clash') });
-    if (CAT) rows.push({ t:'Catalogue colours', s:'A light gallery, or the same gallery with the lights down', v:(ctDark() ? 'Dark' : 'Light') + '  ›', act:ctDarkToggle });
+    if (CAT && !NITE) rows.push({ t:'Catalogue colours', s:'A light gallery, or the same gallery with the lights down', v:(ctDark() ? 'Dark' : 'Light') + '  ›', act:ctDarkToggle });
     if (SLANT && !CAT && apps.some(a => YT_ALIAS.has(a.pkg))) rows.push({ t:'YouTube look', s:'How the TizenTube screen shows your videos', v:(slYtLook() === 'index' ? 'Contents page' : 'Film still') + '  ›',
       act:() => { A.setPref('ytLook', slYtLook() === 'index' ? '' : 'index'); if (SL.clip && items[h]) renderSlant(items[h]); } });
     rows.push({ t:'Smooth mode', s:'Fewer effects, so slower boxes keep up with the remote', tg:isLite(), act:() => { A.setPref('lite', isLite() ? 'off' : 'on'); applyLite(); } });
@@ -4160,10 +4196,10 @@ function lsKey(k){
 let lastLoad = 0;
 // the screen came on (standby doesn't pause us): the welcome card if something new is waiting; a refresh first if the data is old
 window.onWake = function(){ A.log('screen on'); if (Date.now() - lastLoad > 20 * 60e3) { lastLoad = Date.now(); loadAll(); } else setTimeout(() => neWake(true), 1500); };
-window.onResumeLauncher = function(){ renderSetup(true); neWake(false); if (TD) todRefresh(); for (const k in fgMissed) { const f = fgMissed[k]; delete fgMissed[k]; if (!(TD && k === 'tod')) f(); } if (MD || CMD || TD) { hlTick(true); mdChanged(); } if (Date.now() - lastLoad > 15000) { lastLoad = Date.now(); loadAll(); } };
-window.onHomePressed = function(inFront){ if (mn.open) closeMenu(); if (ls.open && ls.mode === 'set') lsClose(); if (pk.open && !pk.first) closePicker(); zone='apps'; ai=nuvioIdx;
+window.onResumeLauncher = function(){ if (EC) A.ecOpen(); renderSetup(true); neWake(false); if (TD) todRefresh(); for (const k in fgMissed) { const f = fgMissed[k]; delete fgMissed[k]; if (!(TD && k === 'tod')) f(); } if (MD || CMD || TD) { hlTick(true); mdChanged(); } if (Date.now() - lastLoad > 15000) { lastLoad = Date.now(); loadAll(); } };
+window.onHomePressed = function(inFront){ ecToggle(false); if (mn.open) closeMenu(); if (ls.open && ls.mode === 'set') lsClose(); if (pk.open && !pk.first) closePicker(); zone='apps'; ai=nuvioIdx;
   // back from another app: keep the hero as it was (loadAll decides once whether anything changed) - resetting it here made it flick through items
-  if (heroPkg && homeItems.length) showHero(homeItems, ''); else if (items.length && inFront !== false){ h=0; renderHero(); } renderFocus(); };
+  if (heroPkg && homeItems.length) showHero(homeItems, ''); else if (items.length && inFront !== false){ h=0; renderHero(); } ntHome(); renderFocus(); };
 
 // ---------- clock & scale
 let tickMin = -1;
@@ -4174,7 +4210,7 @@ function tick(){ const n=new Date(); $('clock').innerHTML = `<b>${pad(n.getHours
 function fit(){ const W=document.documentElement.clientWidth||innerWidth, H=document.documentElement.clientHeight||innerHeight; if (!W || !H) return; const s=Math.min(W/1920, H/1080); $('stage').style.transform=`translate(-50%,-50%) scale(${s})`; }
 addEventListener('resize', fit); fit(); setTimeout(()=>A.log(`viewport ${innerWidth}x${innerHeight} dpr=${devicePixelRatio} doc=${document.documentElement.clientWidth}`),1500); tick(); setInterval(tick, 5000);
 
-$('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
+$('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
 items = homeItems = cacheGet();
 if (items.length) renderHero(true);
 renderFocus();
@@ -5057,7 +5093,7 @@ function tickerItems(){
     const fav = FAV.length > 0 && isFavMatch(m);
     if (!fav && !(isBigMatch(m) && lday(Date.parse(m.date)) === today)) continue;
     const t = Date.parse(m.date), s = st[String(m.id)] || {};
-    const ours = Math.max(hs.day[m.league.id + '|' + lday(t)] || 0, hs.sync[m.league.id] || 0, (hs.fday || {})[lday(t)] || 0);
+    const ours = Math.max(hs.day[m.league.id + '|' + lday(t)] || 0, hs.sync[m.league.id] || 0, m.es ? (hs.eday || {})[m.ed] || 0 : 0);
     let desc = m.state.description, sc = m.state.score && m.state.score.current, clock = m.state.clock;
     if (s.polled && s.polled > ours) { if (s.desc) desc = s.desc; if (s.sc) sc = s.sc; clock = s.clock; }
     if (HL_OFF.test(desc)) continue;
@@ -5096,7 +5132,7 @@ function tickRender(list){
   const mid = x.kind === 'soon' ? 'v' : (a !== undefined && a !== '' ? `${a} – ${b}` : '0 – 0');
   const tail = x.kind === 'soon' ? mdHm(x.t) : x.kind === 'live' && x.desc !== 'Half time' && x.clock ? x.clock + "'" : '';
   const kc = x.kind === 'soon' ? ' tk-soon' : x.kind === 'ft' ? ' tk-ft' : '', ht = x.desc === 'Half time';
-  const logo = COVER || tickPos() === 'logo', cur = tkI % L.length;
+  const logo = COVER || NITE || tickPos() === 'logo', cur = tkI % L.length;
   const tag = x.big ? '<span class="tk-tg">TODAY</span>' : '';
   // beside the logo (Cover always, Coverflow by default): crests only, the minute / HT / FT / kick-off time after the score
   const end = x.kind === 'soon' ? mdHm(x.t) : x.kind === 'ft' ? 'FT' : ht ? 'HT' : x.clock ? x.clock + "'" : '';
@@ -5111,12 +5147,11 @@ function tickRender(list){
 let tkBusy = false;
 async function tickLive(){
   if (!HL_CAN || tkBusy || hlRunning || (typeof A.isFront === 'function' && !A.isFront())) return;
-  if (fmFresh()) {   // FotMob: no budget to ration, just refresh the live day (fmTick: every 3 min while a match is on)
-    if (!tickerItems().some(x => x.kind === 'live')) return;
-    tkBusy = true; try { await fmTick(false); hlSave(); tickRender(); } finally { tkBusy = false; } return;
+  if (esFresh() && tickerItems().some(x => x.kind === 'live' && x.m.es)) {   // ESPN: no budget to ration, just refresh the live day (every 3 min while a match is on)
+    tkBusy = true; try { await esTick(false); hlSave(); tickRender(); } finally { tkBusy = false; }
   }
   const now = Date.now(), need = new Set();
-  for (const x of tickerItems()) if (x.big && x.kind === 'live') { const k = x.m.league.id + '|' + lday(x.t); if (now - (hs.day[k] || 0) > 10*6e4) need.add(k); }
+  for (const x of tickerItems()) if (x.big && x.kind === 'live' && !x.m.es) { const k = x.m.league.id + '|' + lday(x.t); if (now - (hs.day[k] || 0) > 10*6e4) need.add(k); }
   if (!need.size) return;
   tkBusy = true;
   try {

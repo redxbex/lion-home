@@ -393,7 +393,7 @@ function slLuSide(side, last){
   let html = '';
   rows.forEach((R, c) => R.forEach((p, k) => {
     const n = R.length, y = 570 - (k - (n - 1) / 2) * Math.min(204, 800 / n), x = 470 + c * (1150 / Math.max(1, rows.length - 1)) + (1080 - y) * SL_TAN - 95;
-    html += `<div class="sl-cd" data-c="${c}" data-r="${k}" style="transform:translate(${x.toFixed(0)}px,${(y - 82).toFixed(0)}px) skewX(-12deg)"><div><em>${esc(p.number != null ? p.number : '')}</em>${p.id ? `<img src="https://images.fotmob.com/image_resources/playerimages/${p.id}.png" alt="" onerror="this.remove()">` : ''}<b>${p.number != null ? `<i>${esc(p.number)}</i>` : ''}${esc(p.name || '')}</b></div></div>`;
+    html += `<div class="sl-cd" data-c="${c}" data-r="${k}" style="transform:translate(${x.toFixed(0)}px,${(y - 82).toFixed(0)}px) skewX(-12deg)"><div><em>${esc(p.number != null ? p.number : '')}</em><b>${p.number != null ? `<i>${esc(p.number)}</i>` : ''}${esc(p.name || '')}</b></div></div>`;
   }));
   const box = $('slLc'); box.innerHTML = html || '<p>No lineup for this club yet.</p>'; L.els = [...box.querySelectorAll('.sl-cd')];
   box.classList.remove('go'); void box.offsetWidth; box.classList.add('go');
