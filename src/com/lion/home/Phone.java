@@ -260,11 +260,13 @@ final class Phone {
                 byte[] buf = new byte[65536]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             }
             PackageManager pm = ctx.getPackageManager();
-            PackageInfo got = pm.getPackageArchiveInfo(tmp.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            PackageInfo have = pm.getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            // Android 9 only reads an APK file's certificates for GET_SIGNATURES (signingInfo stays null with
+            // GET_SIGNING_CERTIFICATES alone), which made the Mi Box refuse every update: ask for both
+            int sf = PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES;
+            PackageInfo got = pm.getPackageArchiveInfo(tmp.getPath(), sf);
+            PackageInfo have = pm.getPackageInfo(ctx.getPackageName(), sf);
             boolean ok = got != null && ctx.getPackageName().equals(got.packageName) && got.getLongVersionCode() > mine
-                    && got.signingInfo != null && have.signingInfo != null
-                    && Arrays.equals(got.signingInfo.getApkContentsSigners(), have.signingInfo.getApkContentsSigners());
+                    && sameSigner(got, have);
             if (!ok) {
                 tmp.delete(); Log.w(TAG, "update from " + (fromGh ? "GitHub" : best.optString("ip")) + " rejected (not signed by us or not newer)");
                 if (announce) js("window.onUpdateResult && onUpdateResult(" + JSONObject.quote(fromGh ? "The update on GitHub isn't signed like this Lion Home: not installed" : "The update on the other TV could not be checked") + ")");
@@ -278,6 +280,15 @@ final class Phone {
             Log.w(TAG, "checkUpdate", e);
             if (announce) js("window.onUpdateResult && onUpdateResult(\"Couldn't check for updates\")");
         } finally { checking = false; }
+    }
+
+    /** the downloaded APK is signed by the same key as this Lion Home (signingInfo, or the older signatures where it's missing) */
+    @SuppressWarnings("deprecation")
+    static boolean sameSigner(PackageInfo got, PackageInfo have) {
+        if (got.signingInfo != null && have.signingInfo != null)
+            return Arrays.equals(got.signingInfo.getApkContentsSigners(), have.signingInfo.getApkContentsSigners());
+        Signature[] a = got.signatures, b = have.signatures;
+        return a != null && b != null && a.length > 0 && Arrays.equals(a, b);
     }
 
     /** Releases live at github.com/GH_REPO: each one carries lion-home-<versionCode>.apk. */
