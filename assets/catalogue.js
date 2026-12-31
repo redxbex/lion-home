@@ -66,7 +66,7 @@ function ctPeek(i){
 { const F = slFrSet; slFrSet = function(id){ F(id); if (CAT && SL.clip && items[h] && slVid(items[h]) === id) ctPic(slFrame(items[h])); }; }
 // Light (default) or Dark (pref ctDark = '1'): only colours change, set once on #stage
 const ctDark = () => { try { return A.getPref('ctDark') === '1'; } catch(e) { return false; } };
-function ctTheme(){ $('stage').classList.toggle('ctd', NITE || ctDark()); }
+function ctTheme(){ $('stage').classList.toggle('ctd', NITE || BLK || ctDark()); }
 function ctDarkToggle(){ try { A.setPref('ctDark', ctDark() ? '' : '1'); } catch(e) {} ctTheme(); }
 try { ctTheme(); } catch(e) {}   // again from the main script, once the TV bridge is ready
 // ---------- Search (mockups-v2/nh7.html?v=c, "S3 Entry"): the chosen result framed with its entry, the keys on the right, every result as the index.

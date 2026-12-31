@@ -25,7 +25,7 @@ const ntDay = t => mdDay(t) + ', ' + mdHm(t);
 function ntMatch(d){   // d: {h, a, hid, aid, hl, al, t, live, sc, clk, lg, rd, id, pic}
   const mine = id => FAV.some(f => f.id === id), club = [[d.h, d.hid || ''], [d.a, d.aid || '']]; if (!mine(d.hid) && mine(d.aid)) club.reverse();   // the followed team's photo first
   const [a, b] = d.sc || [], sc = d.live && a !== '' && a != null ? `<b class="sc">${esc(a)} – ${esc(b)}</b>` : '';
-  return { ov:d.lg, ti:`${ntClub(d.h)} v ${ntClub(d.a)}`, ds:d.live ? (sc || '<b class="sc">Live</b>') + ntLines([`<i class="lv"></i>${esc(d.clk || 'Live')}`]) : ntLines([esc(ntDay(d.t)), esc(d.rd || '')]),
+  return { raw:d, ov:d.lg, ti:`${ntClub(d.h)} v ${ntClub(d.a)}`, ds:d.live ? (sc || '<b class="sc">Live</b>') + ntLines([`<i class="lv"></i>${esc(d.clk || 'Live')}`]) : ntLines([esc(ntDay(d.t)), esc(d.rd || '')]),
     pic:d.pic ? { u:[d.pic] } : { club, seed:slHash(d.id) % 97, u:[d.hl, d.al].filter(Boolean) } };
 }
 function ntMdVm(m, btns){
@@ -137,9 +137,9 @@ function ntGet(p, now){
   const o = e || { fs:[] }; o.now = now; nt.pics.set(k, o);
   if (typeof A.ntPic !== 'function') { o.u = ''; return o; }
   const id = 'n' + (++nt.n); nt.cb[id] = u => {
-    if (u === null) { o.now = false; if (nt.want === k) { nt.pics.delete(k); ntPic(p); } return; }     // skipped: the remote was moving
+    if (u === null) { o.now = false; if (nt.want === k) { nt.pics.delete(k); ntPic(p); } else if (o.fs.length) { nt.pics.delete(k); o.fs.splice(0).forEach(f => f(null)); } return; }     // skipped: the remote was moving
     if (o.u === undefined || u) o.u = u; o.now = false; if (!u) setTimeout(() => nt.pics.delete(k), 6e4);   // no answer: try again in a minute
-    if (nt.want === k) ntPaint(o.u); };
+    if (nt.want === k) ntPaint(o.u); o.fs.splice(0).forEach(f => f(o.u)); };                              // fs: whoever else waits for it (blocks.js)
   A.ntPic(id, k, now); return o;
 }
 function ntPic(p){

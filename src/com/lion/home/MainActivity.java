@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setMediaPlaybackRequiresUserGesture(false);   // a trailer chosen with OK plays inside the page (Blocks' title page); the remote's keys are no gesture to the WebView
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
@@ -256,6 +256,11 @@ public class MainActivity extends Activity {
                 Uri u = req.getUrl();
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (!"GET".equals(req.getMethod()) || u.getPath() == null) return null;
+                // the trailer player (assets/yt.html) from a web address of its own: YouTube's player will not play for a page that has none (file://)
+                if (host.equals("lion.home")) try {
+                    java.util.Map<String, String> h = new java.util.HashMap<>(); h.put("Cache-Control", "no-store");
+                    return new android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", h, getAssets().open("yt.html"));
+                } catch (Exception e) { return null; }
                 boolean hl = (host.equals("highlightly.net") || host.endsWith(".highlightly.net")) && u.getPath().contains("/images/");
                 boolean fm = host.equals("images.fotmob.com") && u.getPath().startsWith("/image_resources/logo/");   // FotMob crests (teams followed before v1.61): no CORS, needed for canvas
                 if (host.equals("a.espncdn.com")) {   // on dark screens, ESPN's badge made for dark backgrounds, where the club has one
@@ -408,6 +413,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         front = false;
+        if (pageReady) js("window.onPauseLauncher && onPauseLauncher()");   // a trailer playing inside the page stops
         if (ecl != null) ecl.close();   // the page reconnects in onResumeLauncher
         pausedAt = android.os.SystemClock.uptimeMillis();
     }

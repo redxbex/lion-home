@@ -40,7 +40,7 @@ class AlertCard {
 
     final Root root;
     final int gravity, x, y;
-    private final boolean paper, cap, dark;
+    private final boolean paper, cap, dark, blocks;
     private int cOn, cOnT, cRule;
     private final float f;
     private final Context c;
@@ -51,14 +51,15 @@ class AlertCard {
     private static final int GREY = 0xFF8A8A93, RED = 0xFFFF4D5E, GOLD = 0xFFFFC21A;
     private static final int INK = 0xFF1B1815, PAPER = 0xFFF3EEE4, PGOLD = 0xFFB8860B, PMUT = 0xFF8A7A5A;
 
-    /** mode: 0 Island (Coverflow/Slant), 1 Paper (Cover), 2 Caption (Catalogue light), 3 Caption (Catalogue dark) */
+    /** mode: 0 Island (Coverflow/Slant), 1 Paper (Cover), 2 Caption (Catalogue light), 3 Caption (Catalogue dark), 4 Blocks */
     AlertCard(Context c, Ev e, int mode, boolean buttons) {
-        this.c = c; this.paper = mode == 1; this.cap = mode >= 2; this.dark = mode == 3;
+        this.c = c; this.paper = mode == 1; this.cap = mode == 2 || mode == 3; this.dark = mode == 3; this.blocks = mode == 4;
         f = c.getResources().getDisplayMetrics().widthPixels / 1920f;
-        Typeface s; try { s = Typeface.createFromAsset(c.getAssets(), "fonts/Sora.ttf"); } catch (Throwable t) { s = Typeface.SANS_SERIF; }
+        Typeface s; try { s = Typeface.createFromAsset(c.getAssets(), blocks ? "fonts/HostGrotesk.ttf" : "fonts/Sora.ttf"); } catch (Throwable t) { s = Typeface.SANS_SERIF; }
         sora = s;
         root = new Root(c);
-        if (cap) { buildCaption(e, buttons); gravity = Gravity.BOTTOM | Gravity.START; x = px(96); y = px(52); }   // the card runs exactly from the Lion logo to the end of the date (96 px margins; the shadow hangs off the right)
+        if (blocks) { buildBlocks(e, buttons); gravity = Gravity.TOP | Gravity.END; x = 0; y = 0; }   // flush in the top right corner, like a block of the page
+        else if (cap) { buildCaption(e, buttons); gravity = Gravity.BOTTOM | Gravity.START; x = px(96); y = px(52); }   // the card runs exactly from the Lion logo to the end of the date (96 px margins; the shadow hangs off the right)
         else if (paper) { buildPaper(e, buttons); gravity = Gravity.TOP | Gravity.END; x = px(64); y = px(56); }
         else { buildIsland(e, buttons); gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; x = 0; y = px(44); }
         if (buttons) paint(-1);
@@ -197,6 +198,47 @@ class AlertCard {
         }
     }
 
+    // ------------------------------------------------------------------ Blocks (mockups-v2/blocks/s7-messages.html)
+    // a black block in the top right corner: what happened in giant letters, the score, the minute; a red bar under it for a goal.
+    // With buttons (kick-off), two blocks under it: the one in focus red.
+    private void buildBlocks(Ev e, boolean buttons) {
+        String tag, sub; boolean hot = false; Bitmap crest = null;
+        switch (e.kind) {
+            case "pre": tag = "In " + e.extra + " min"; sub = "Kick-off " + e.time; break;
+            case "ko": tag = "Kick-off"; sub = "Live now"; break;
+            case "goal_h": tag = "GOAL"; sub = shortName(e.h) + (e.clock.isEmpty() ? "" : ", " + e.clock + "'"); hot = true; crest = e.hb; break;
+            case "goal_a": tag = "GOAL"; sub = shortName(e.a) + (e.clock.isEmpty() ? "" : ", " + e.clock + "'"); hot = true; crest = e.ab; break;
+            case "nogoal": tag = "No goal"; sub = "Goal disallowed" + (e.clock.isEmpty() ? "" : ", " + e.clock + "'"); break;
+            case "ft": tag = "Full time"; sub = e.lg; break;
+            default: tag = e.extra; sub = e.lg;
+        }
+        int W = px(600);
+        root.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout box = new LinearLayout(c); box.setOrientation(LinearLayout.VERTICAL); box.setBackgroundColor(0xFF000000);
+        box.setPadding(px(40), px(30), px(40), px(34));
+        LinearLayout top = row();
+        TextView tg = text(tag, tag.length() > 9 ? 64 : 88, 800, 0xFFFFFFFF); tg.setLetterSpacing(-0.045f);
+        top.addView(tg, new LinearLayout.LayoutParams(0, -2, 1f));
+        addCrest(top, crest, 70, 0);
+        box.addView(top);
+        String mid = e.sc != null ? e.sc[0] + "–" + e.sc[1] : e.kind.equals("ko") ? "0–0" : "v";
+        TextView sc = text(shortName(e.h) + "  " + mid + "  " + shortName(e.a), 31, 700, 0xFFFFFFFF); sc.setLetterSpacing(-0.02f);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2); sl.topMargin = px(18); box.addView(sc, sl);
+        if (!sub.isEmpty()) { TextView s2 = text(sub, 25, 600, 0xFF9A9A9A); LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(-2, -2); l2.topMargin = px(8); box.addView(s2, l2); }
+        root.addView(box, new LinearLayout.LayoutParams(W, -2));
+        View bar = new View(c); bar.setBackgroundColor(hot ? 0xFFD02005 : 0xFF2B2B2B);
+        root.addView(bar, new LinearLayout.LayoutParams(W, px(14)));
+        if (buttons) {
+            LinearLayout r = row(); btn = new TextView[2];
+            String[] l = {"Watch in SportzX", "Not now"};
+            for (int i = 0; i < 2; i++) {
+                TextView b = text(l[i], 27, 800, 0xFFFFFFFF); b.setGravity(Gravity.CENTER_VERTICAL); b.setPadding(px(30), 0, px(20), 0); b.setLetterSpacing(-0.02f);
+                r.addView(b, new LinearLayout.LayoutParams(i == 0 ? px(360) : px(240), px(96))); btn[i] = b;
+            }
+            root.addView(r, new LinearLayout.LayoutParams(W, -2));
+        }
+    }
+
     // ------------------------------------------------------------------ Caption (Catalogue, mockups-v2/nh11.html G3)
     // a lower-third strip printed on paper: the event in a block on the left, crests and score, the league (or the buttons) on the right
     private void buildCaption(Ev e, boolean buttons) {
@@ -269,7 +311,8 @@ class AlertCard {
         if (btn == null) return;
         for (int i = 0; i < btn.length; i++) {
             boolean on = i == sel;
-            if (cap) {
+            if (blocks) { btn[i].setBackgroundColor(on ? 0xFFD02005 : 0xFF141414); btn[i].setTextColor(on || sel < 0 && i == 0 ? 0xFFFFFFFF : 0xFFB5B5B5); }
+            else if (cap) {
                 GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(26));
                 if (on) g.setColor(cOn); else { g.setColor(0x00000000); g.setStroke(Math.max(2, px(2)), cRule); }
                 btn[i].setBackground(g); btn[i].setTextColor(on ? cOnT : capInk);
@@ -306,7 +349,7 @@ class AlertCard {
         TextView t = new TextView(c);
         t.setText(s); t.setTextColor(color); t.setSingleLine(true); t.setEllipsize(TextUtils.TruncateAt.END);
         t.setIncludeFontPadding(false);
-        t.setTypeface(Typeface.create(sora, weight, false));
+        t.setTypeface(blocks ? host(weight) : Typeface.create(sora, weight, false));
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(size));
         return t;
     }
@@ -317,6 +360,18 @@ class AlertCard {
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setImageBitmap(b);
         into.addView(v, lp(px(size), px(size), 0, end));
+    }
+
+    /** Host Grotesk is one variable font: each weight is asked for by its axis (Typeface.create does not reach it) */
+    private final java.util.Map<Integer, Typeface> hostW = new java.util.HashMap<>();
+    private Typeface host(int w) {
+        Typeface t = hostW.get(w);
+        if (t == null) {
+            try { t = new Typeface.Builder(c.getAssets(), "fonts/HostGrotesk.ttf").setFontVariationSettings("'wght' " + w).build(); } catch (Throwable e) { t = null; }
+            if (t == null) t = Typeface.create(sora, w, false);
+            hostW.put(w, t);
+        }
+        return t;
     }
 
     /** short club names for the island (no team codes in the match data) */

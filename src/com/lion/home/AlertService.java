@@ -261,7 +261,7 @@ public class AlertService extends Service {
 
     /** A club badge; on the dark cards the version made for dark backgrounds, where ESPN has one. */
     private Bitmap badge(String u) {
-        String d = look() == 0 || look() == 3 ? MainActivity.darkBadge(u) : null;
+        String d = look() == 0 || look() >= 3 ? MainActivity.darkBadge(u) : null;
         Bitmap b = d == null ? null : image(d);
         return b != null ? b : image(u);
     }
@@ -282,6 +282,7 @@ public class AlertService extends Service {
         String st = testLook != null && System.currentTimeMillis() < testUntil ? testLook : prefs().getString("style", "");
         if ("catalogue".equals(st)) return "1".equals(prefs().getString("ctDark", "")) ? 3 : 2;   // Catalogue: the caption strip (G3), light or dark
         if ("catalogue-light".equals(st)) return 2;
+        if ("blocks".equals(st)) return 4;   // Blocks: a black block in the corner (AlertCard.buildBlocks)
         if ("catalogue-dark".equals(st) || "night".equals(st)) return 3;   // Night: the same strip, dark
         return "cover".equals(st) ? 1 : 0;
     }

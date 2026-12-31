@@ -1,0 +1,87 @@
+/* The Blocks style (mockups-v2/tv-2-blocks.html): blocks.js draws it. Black, a grey panel, a red block, the close-ups in black and white, the name in white. */
+@font-face{font-family:BkHost;src:url('fonts/HostGrotesk.ttf');font-weight:300 800} @font-face{font-family:BkHost;src:url('fonts/Cairo.ttf');font-weight:100 900;unicode-range:U+0600-06FF}
+#bk{position:absolute;inset:0;z-index:38;display:none;overflow:hidden;background:#000;color:#fff;font-family:BkHost,Sora,sans-serif;text-align:left;-webkit-font-smoothing:antialiased}
+#stage.blk:not(.ctpan) #bk{display:block} #stage.blk:not(.ctpan) #flw,#stage.blk :is(#cov,#ec){display:none} #stage.blk{background:#000}
+#bk *{box-sizing:border-box} #bk svg{display:block} #bk .nm{font-variant-numeric:tabular-nums}
+#bk .bb{position:absolute;overflow:hidden;transition:left .8s cubic-bezier(.7,0,.15,1),top .8s cubic-bezier(.7,0,.15,1),width .8s cubic-bezier(.7,0,.15,1),height .8s cubic-bezier(.7,0,.15,1)}
+#bk.jump .bb,.lite #bk .bb{transition:none}
+#bk .ph{background:#000} #bk .ph img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s} .lite #bk .ph img{transition:none}
+#bk .ph u{position:absolute;inset:0;display:grid;place-items:center} #bk .ph u i{display:block;width:38%;height:38%;max-width:300px;max-height:300px;background:#2a2a2a;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
+#bkPn{background:#dedede;color:#0a0a0a;z-index:3} #bkPn .lg{position:absolute;left:48px;top:44px;height:66px;filter:brightness(0)} #bkClk{position:absolute;right:48px;top:58px;font-size:26px;font-weight:600;line-height:32px}
+#bkMn{position:absolute;left:48px;right:30px;bottom:44px;font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:49px;white-space:nowrap}
+#bkMn p{margin:0;color:#8d8d8d;overflow:hidden;text-overflow:ellipsis} #bkMn p.on{color:#0a0a0a} #bk.menu #bkMn p.on:before{content:'';display:inline-block;width:.28em;height:.28em;margin:0 .26em .12em 0;background:#d02005;vertical-align:middle}
+#bkAc{background:#d02005;color:#fff;z-index:4} #bk.menu #bkAc,#bk.more #bkAc{background:#7e1505}
+#bkAc b{position:absolute;left:44px;top:34px;font-size:92px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+#bkAc span{position:absolute;left:48px;right:70px;bottom:40px;font-size:27px;font-weight:600;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bk.nar #bkAc span{white-space:normal}
+#bkAc i{position:absolute;right:30px;bottom:38px;width:32px;height:32px;opacity:.7} #bkAc i svg{width:32px;height:32px}
+#bkIn{background:#000;z-index:3} #bkIn p{position:absolute;left:44px;right:44px;top:44px;margin:0;font-size:28px;font-weight:500;line-height:1.24;letter-spacing:-.02em}
+#bkIn>span{position:absolute;left:44px;bottom:40px;font-size:25px;font-weight:600;color:#9a9a9a;white-space:nowrap} #bkIn em{position:absolute;right:44px;bottom:40px;font-size:25px;font-weight:600;font-style:normal;white-space:nowrap}
+#bkIn .mo{position:absolute;left:44px;right:30px;top:40px;display:none;font-weight:700;letter-spacing:-.03em;white-space:nowrap} #bkIn .mo div{color:#6f6f6f;overflow:hidden;text-overflow:ellipsis} #bkIn .mo div.on{color:#fff}
+#bk.more #bkIn .mo{display:block} #bk.more #bkIn :is(p,span,em){visibility:hidden}
+#bkTt{position:absolute;z-index:5;font-weight:800;letter-spacing:-.045em;line-height:.87;white-space:nowrap;color:#fff;pointer-events:none;transition:opacity .35s} .lite #bkTt{transition:none}
+#bkLs{position:absolute;z-index:4;display:none;background:#000;padding:60px 64px} #bk.ls #bkLs{display:block} #bk.ls #bkTt{visibility:hidden}
+#bkLs h2{margin:0 0 26px;font-size:72px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkLs div{display:flex;gap:22px;align-items:baseline;height:60px;font-size:34px;line-height:60px;color:#6f6f6f;white-space:nowrap;overflow:hidden} #bkLs div b{font-weight:700;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis} #bkLs div span{font-size:24px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#bkLs div.on{color:#fff} #bkLs div.on b:before{content:'';display:inline-block;width:12px;height:12px;margin:0 14px 6px 0;background:#d02005;vertical-align:middle} #bkLs div.no{opacity:.45}
+/* Tonight (bktn.js): the heading in the grey panel, the kinds with their counts, "‹ Apps", the end time in the black block, the apps column that slides in */
+#bkHd{position:absolute;left:44px;right:30px;top:140px} #bk.ls #bkHd{display:none}
+#bkHd b{display:block;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+#bkHd span{position:absolute;left:4px;font-size:25px;font-weight:600;color:#6f6f6f;white-space:nowrap}
+#bkTb{position:absolute;left:48px;bottom:40px;font-size:24px;font-weight:700;color:#7a7a7a;white-space:nowrap} #bk.ls #bkTb{display:none}
+#bkMn{bottom:92px} #bkMn small{margin-left:.36em;font-size:.6em;font-weight:600;color:#9a9a9a;vertical-align:.32em}
+#bkEn{display:none;position:absolute;left:44px;right:44px;top:34px} #bkIn.en #bkEn{display:block} #bk.more #bkEn{visibility:hidden}
+#bkEn b{display:block;font-size:72px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap} #bk.nar #bkEn b{font-size:62px}
+#bkEn span{display:block;margin-top:12px;font-size:25px;font-weight:600;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkIn.en p{top:178px;font-size:25px;color:#cfcfcf}
+#bk .bb{transition-property:left,top,width,height,transform,opacity;transition-duration:.8s,.8s,.8s,.8s,.45s,.35s;transition-timing-function:cubic-bezier(.7,0,.15,1),cubic-bezier(.7,0,.15,1),cubic-bezier(.7,0,.15,1),cubic-bezier(.7,0,.15,1),cubic-bezier(.2,.7,.2,1),ease}
+#bkTt{transition:opacity .35s,transform .45s cubic-bezier(.2,.7,.2,1)} #bkLs{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+#bk.apx>:not(#bkDk):not(#bkDim){transform:translateX(440px)}
+#bkDim{position:absolute;inset:0;z-index:30;background:#000;opacity:0;pointer-events:none;transition:opacity .45s} #bk.apx #bkDim{opacity:.55}
+#bkDk{position:absolute;left:0;top:0;width:440px;height:1080px;z-index:31;background:#141414;transform:translateX(-440px);transition:transform .45s cubic-bezier(.2,.7,.2,1)} #bk.apx #bkDk{transform:none}
+#bkDk .lg{position:absolute;left:44px;top:44px;height:62px} #bkDk .lb{position:absolute;left:46px;top:170px;font-size:25px;font-weight:600;color:#9a9a9a}
+#bkDk ul{position:absolute;left:0;right:0;top:226px;margin:0;padding:0;list-style:none}
+#bkDk li{position:relative;height:var(--rh,96px);padding:0 44px;font-size:calc(var(--rh,96px) * .48);font-weight:700;letter-spacing:-.03em;line-height:var(--rh,96px);color:#8d8d8d;white-space:nowrap;overflow:hidden}
+#bkDk li.on{background:#d02005;color:#fff} #bkDk li i{position:absolute;right:44px;top:0;font-style:normal;font-size:22px;font-weight:600;color:#6a6a6a} #bkDk li.on i{color:#fff}
+#bkDk .hn{position:absolute;left:46px;bottom:44px;font-size:24px;font-weight:600;color:#6a6a6a;line-height:1.35}
+.lite #bk .bb,.lite #bkTt,.lite #bkLs,.lite #bkDk,.lite #bkDim{transition:none}
+#bkIn.en1 p{top:166px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the title page (bktitle.js): grey panel with the name, facts, season squares or director, the bands; photo; red, trailer, black; the band of episodes, cast or more */
+#bkT{display:none;position:absolute;inset:0;z-index:40;background:#000;color:#fff} #bkT.on{display:block} #bkT *{box-sizing:border-box}
+#bkT .tp{position:absolute;overflow:hidden}
+#bkT .g{left:0;top:0;width:660px;height:1080px;background:#dedede;color:#0a0a0a}
+#bkT .tn{position:absolute;left:44px;top:150px;font-weight:800;letter-spacing:-.04em;line-height:.92;white-space:nowrap}
+#bkT .tf{position:absolute;left:48px;right:30px} #bkT .tf p{margin:0;font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bkT .tf p.l{color:#6f6f6f}
+#bkT .tx{position:absolute;left:48px;right:30px;bottom:250px}
+#bkT .lb{margin-bottom:16px;font-size:25px;font-weight:600}
+#bkT .sq{display:flex;flex-wrap:wrap;gap:10px;max-width:560px} #bkT .sq i{width:44px;height:44px;background:#bdbdbd} #bkT .sq i.w{background:#0a0a0a} #bkT .sq i.n{background:#d02005} #bkT .sq i.f{background:transparent;box-shadow:inset 0 0 0 3px #bdbdbd}
+#bkT .dr{position:relative;height:150px} #bkT .dr img,#bkT .dr u{position:absolute;left:0;top:0;width:150px;height:150px;object-fit:cover;filter:grayscale(1)}
+#bkT .dr u{display:grid;place-items:center;background:#0a0a0a;color:#fff;font-size:54px;font-weight:800;text-decoration:none}
+#bkT .dr span{position:absolute;left:174px;top:16px;font-size:25px;font-weight:600;color:#6f6f6f} #bkT .dr b{position:absolute;left:172px;top:54px;right:0;font-size:44px;font-weight:800;letter-spacing:-.035em;line-height:1}
+#bkT .tm{position:absolute;left:48px;bottom:44px;font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:49px;white-space:nowrap} #bkT .tm p{margin:0;color:#8d8d8d} #bkT .tm p.on{color:#0a0a0a}
+#bkT .tm p.f:before,#bkT .e2 p.on:before{content:'';display:inline-block;width:.28em;height:.28em;margin:0 .26em .12em 0;background:#d02005;vertical-align:middle}
+#bkT .ph{left:660px;top:0;width:1260px;height:540px;background:#000} #bkT .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);opacity:0;transition:opacity .3s}
+#bkT .ac{left:660px;top:540px;height:240px;background:#d02005} #bkT .ac.dim{background:#7e1505}
+#bkT .ac b{position:absolute;left:44px;top:34px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap} #bkT .ac span{position:absolute;left:48px;right:40px;bottom:34px;font-size:27px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkT .tr{left:1170px;top:540px;width:330px;height:240px;background:#141414} #bkT .tr.on{background:#d02005}
+#bkT .tr i{position:absolute;left:40px;top:44px;width:0;height:0;border-left:30px solid #fff;border-top:18px solid transparent;border-bottom:18px solid transparent}
+#bkT .tr b{position:absolute;left:40px;top:100px;font-size:54px;font-weight:800;letter-spacing:-.04em;line-height:1} #bkT .tr span{position:absolute;left:42px;bottom:34px;font-size:25px;font-weight:600;color:#9a9a9a} #bkT .tr.on span{color:#fff}
+#bkT .en{top:540px;height:240px;background:#000} #bkT .en.on{background:#141414}
+#bkT .e1 b{position:absolute;left:44px;right:30px;top:34px;font-size:70px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bkT .e1 b.sm{font-size:44px;top:38px}
+#bkT .e1 span{position:absolute;left:46px;right:30px;top:118px;font-size:25px;font-weight:600;line-height:1.3;color:#9a9a9a;max-height:98px;overflow:hidden} #bkT .e1 b.sm+span{top:98px}
+#bkT .e2{position:absolute;left:44px;right:30px;top:34px;font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:46px} #bkT .e2 p{margin:0;color:#6f6f6f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bkT .e2 p.on{color:#fff}
+#bkT .bnd{left:660px;top:780px;width:1260px;height:300px;background:#000} #bkT .rw{display:flex;height:300px} #bkT .wait{padding:40px 44px;font-size:28px;color:#6f6f6f}
+#bkT .ep{position:relative;flex:none;width:315px;height:300px;overflow:hidden;background:#000}
+#bkT .ep img,#bkT .ep i.no{position:absolute;left:0;top:0;width:315px;height:177px;object-fit:cover;filter:grayscale(1) contrast(1.06)} #bkT .ep i.no{background:#1a1a1a} #bkT .ep.dim img{opacity:.45}
+#bkT .ep s{position:absolute;left:0;top:169px;height:8px;background:#d02005}
+#bkT .ep .c{position:absolute;left:0;right:0;top:177px;bottom:0;padding:16px 24px 0} #bkT .ep.f .c{background:#d02005}
+#bkT .ep em{display:block;font-style:normal;font-size:20px;font-weight:600;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bkT .ep.f em{color:#ffd9d1}
+#bkT .ep b{display:block;margin-top:6px;font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkT .cs{position:relative;flex:none;width:210px;height:300px;background:#000} #bkT .cs.f{background:#d02005}
+#bkT .cs img,#bkT .cs u{display:block;width:210px;height:210px;object-fit:cover;filter:grayscale(1)} #bkT .cs u{display:grid;place-items:center;background:#1a1a1a;color:#5a5a5a;font-size:64px;font-weight:800;text-decoration:none}
+#bkT .cs b{position:absolute;left:16px;right:8px;top:218px;max-height:46px;overflow:hidden;font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1}
+#bkT .cs em{position:absolute;left:16px;right:8px;bottom:10px;font-style:normal;font-size:20px;font-weight:600;color:#8d8d8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bkT .cs.f em{color:#ffd9d1}
+.lite #bkT .ph img{transition:none}
+#bkT .ph iframe{position:absolute;left:0;top:-85px;width:1260px;height:710px;border:0;background:#000;z-index:1} #bkT.yfull .ph iframe{top:0;width:1920px;height:1080px}   /* in the block: 16:9 filling its width, the top and bottom trimmed */
+#bkT .ph .yb{position:absolute;left:0;right:0;bottom:0;height:10px;z-index:2;background:rgba(255,255,255,.18)} #bkT .ph .yb i{display:block;width:0;height:100%;background:#d02005}
+#bkT .ph .yl{position:absolute;left:0;top:0;z-index:2;padding:16px 24px;background:#000;font-size:24px;font-weight:700;white-space:nowrap}
+#bkT.yfull .ph{left:0;top:0;width:1920px;height:1080px;z-index:6} #bkT .tr.pl i{border:0;width:30px;height:36px;background:linear-gradient(90deg,#fff 0 10px,transparent 10px 20px,#fff 20px 30px)}

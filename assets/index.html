@@ -1062,6 +1062,8 @@
 <link rel="stylesheet" href="catalogue.css">
 <link rel="stylesheet" href="eclipse.css">
 <link rel="stylesheet" href="night.css">
+<link rel="stylesheet" href="blocks.css">
+<link rel="stylesheet" href="bkpages.css">
 </head>
 <body>
 <div id="stage">
@@ -1237,6 +1239,11 @@
 <script src="catalogue.js"></script>
 <script src="eclipse.js"></script>
 <script src="night.js"></script>
+<script src="art.js"></script>
+<script src="blocks.js"></script>
+<script src="bkpages.js"></script>
+<script src="bktn.js"></script>
+<script src="bktitle.js"></script>
 <script>
 // page errors go to the TV log (adb logcat -s LionHome), otherwise they vanish
 window.onerror = (m, u, l, c) => { try { A.log(`jserr ${m} @${l}:${c}`); } catch(e) {} };
@@ -1471,6 +1478,7 @@ function neWake(done){
   nwOpen(cards);
 }
 function nwOpen(cards){
+  artAll(cards, () => { if (nw.open && nw.cards === cards && cards[0].background) $('nwBg').style.backgroundImage = cssUrl(cards[0].background); });
   const it = cards[0], x = it.ne, sh = neShown();
   sh[neKey(it)] = Date.now(); for (const k in sh) if (Date.now() - sh[k] > 60 * 864e5) delete sh[k];
   try { localStorage.setItem('neShown', JSON.stringify(sh)); } catch(e) {}
@@ -1648,6 +1656,7 @@ async function loadAll(){
   }
   const names = new Set(cont.map(x=>x.name));
   let next = [...cont, ...more.filter(x=>!names.has(x.name))];
+  if (BLK && typeof tnOrder === 'function') next = tnOrder(next);   // Blocks' Tonight: Carry on, New episodes, For tonight
   // same titles as before, only reordered (TOD rewrites its "last engagement" times): keep the old order so the screen doesn't rebuild and jump
   const was = homeItems.map(x => x.name), same = was.length === next.length && next.every(x => was.includes(x.name));
   if (same) next = was.map(n => next.find(x => x.name === n));
@@ -1949,9 +1958,9 @@ function cleanTitle(t){
 }
 // ---------- Cover style
 let STYLE = 'flow';
-const styleOf = v => v === 'cover' || v === 'slant' || v === 'catalogue' || v === 'night' ? v : 'flow';
+const styleOf = v => v === 'cover' || v === 'slant' || v === 'catalogue' || v === 'night' || v === 'blocks' ? v : 'flow';
 try { STYLE = styleOf(A.getPref('style')); } catch(e) {}   // the Classic style was removed: anything else is Coverflow
-let COVER = STYLE === 'cover', FLOW = !COVER, NITE = STYLE === 'night', CAT = STYLE === 'catalogue' || NITE, SLANT = STYLE === 'slant' || CAT;   // Night draws its own page on Catalogue's logic (night.js)
+let COVER = STYLE === 'cover', FLOW = !COVER, NITE = STYLE === 'night', BLK = STYLE === 'blocks', CAT = STYLE === 'catalogue' || NITE || BLK, SLANT = STYLE === 'slant' || CAT;   // Night draws its own page on Catalogue's logic (night.js), Blocks too (blocks.js)
      // Catalogue runs on Slant's logic with its own light screen (catalogue.js)
    // Slant runs on Coverflow's logic (FLOW) with its own screens (slant.js)
 // TOD's tab on Coverflow: 'floodlights' (big picture + filmstrip) or 'clash' (each game a card in its league's colours)
@@ -2034,18 +2043,18 @@ function renderCover(it){
   coverFocus();
 }
 function setStyle(v){
-  STYLE = styleOf(v); COVER = STYLE === 'cover'; FLOW = !COVER; NITE = STYLE === 'night'; CAT = STYLE === 'catalogue' || NITE; SLANT = STYLE === 'slant' || CAT; SL.key = ''; SL.low = false;
+  STYLE = styleOf(v); COVER = STYLE === 'cover'; FLOW = !COVER; NITE = STYLE === 'night'; BLK = STYLE === 'blocks'; CAT = STYLE === 'catalogue' || NITE || BLK; nt.want = nt.shown = null; nt.res = false; SLANT = STYLE === 'slant' || CAT; SL.key = ''; SL.low = false;
   mdToggle(false); cmToggle(false); tdToggle(false);
   try { A.setPref('style', STYLE); } catch(e) {}
-  $('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
+  $('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('blk', BLK); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
   if (!COVER && !FLOW) $('stage').classList.remove('hero');
   flBuilt = null; zone = 'apps'; bi = 0; ai = nuvioIdx;
   if (heroPkg && homeItems.length) showHero(homeItems, ''); else renderHero(true);
-  if (NITE) ntHome();
+  if (NITE || BLK) ntHome();
   renderFocus(); tickRender();
 }
 function openStyleMenu(){
-  const opts = [['cover','Cover'], ['flow','Coverflow'], ['slant','Slant'], ['catalogue','Catalogue'], ['night','Night']];
+  const opts = [['cover','Cover'], ['flow','Coverflow'], ['slant','Slant'], ['catalogue','Catalogue'], ['night','Night'], ['blocks','Blocks']];
   mn.items = opts.map(([v,l]) => [() => (STYLE === v ? '✓  ' : '○  ') + l, () => setStyle(v)]);
   mn.open = true; mn.sub = false; mn.i = Math.max(0, opts.findIndex(o => o[0] === STYLE));
   $('mnT').textContent = 'Style'; $('menu').classList.add('show'); renderMenu();
@@ -2066,6 +2075,7 @@ function flowFocus(){
   [...$('flGo').children].forEach((el,i) => el.classList.toggle('on', zone === 'hero' && i === bi));
   if (SLANT) slFocus();
   if (NITE) ntFocus();
+  if (BLK) bkFocus();
 }
 function flowLayout(){
   const cards = [...$('flShelf').children], cur = cards[h];
@@ -3350,6 +3360,7 @@ function coverKey(k){
 let cflip = false;
 function renderHero(force){
   const it = items[h]; if (!it) return;
+  { const L = items; artAll(L, () => { if (items === L) renderHero(); }); }   // TMDB's better pictures (art.js)
   if (COVER || FLOW) {
     heroBtns = it.type === 'appscreen' ? [] : buttonsFor(it); bi = Math.min(bi, Math.max(0, heroBtns.length-1));
     if (COVER) renderCover(it); else if (SLANT) renderSlant(it); else renderFlow(it);
@@ -3409,7 +3420,7 @@ function renderHero(force){
   schedule();
 }
 function schedule(){
-  clearTimeout(timer); if (MD || CMD || EC || NITE) return;
+  clearTimeout(timer); if (MD || CMD || EC || NITE || BLK) return;
   timer = setTimeout(()=>{ if (zone !== 'hero' && items.length > 1) { h = (h+1) % items.length; renderHero(); } else schedule(); }, 9000);
 }
 // hero item kind: Continue Watching (any app) / Nuvio channel pick / Trending (Cinemeta)
@@ -3548,10 +3559,11 @@ window.onRemote = function(k){
   if (mn.open) { menuKey(k); return; }
   if (k==='menu' || (k==='hold' && zone==='apps')) { lsOpen('set'); return; }
   if (EC && zone !== 'apps') { ecKey(k); renderFocus(); return; }
-  if (EC && !NITE && ecDock(k)) { renderFocus(); return; }
+  if (EC && !NITE && !BLK && ecDock(k)) { renderFocus(); return; }
   if (k==='hold' && zone==='hero' && (COVER || FLOW) && !MD && !CMD && !TD && items[h] && mlCanSave(items[h]) && !items[h].cont) { mlToggle(items[h]); renderFocus(); return; }
   if (k==='hold') k = 'ok';
   if (NITE) { ntKey(k); renderFocus(); return; }
+  if (BLK) { bkKey(k); renderFocus(); return; }
   if (COVER) { coverKey(k); renderFocus(); return; }
   if (FLOW) { flowKey(k); renderFocus(); return; }
   if (zone === 'apps') {
@@ -3697,7 +3709,7 @@ window.onAmbientResult =(ok, on) => toast(ok ? (on ? 'Ambient screen is on' : 'A
 // ---------- hold-OK menu
 const mn = { open:false, i:0, items:[] };
 function openMenu(){
-  mn.items = [['Search', ()=>openSearch()], ['Choose dock apps', ()=>openPicker()], ...(nuvioInDock() ? [] : [['Hero shows…', ()=>openHeroSrc()]]), [() => 'Style: ' + ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night'})[STYLE] + '…', ()=>openStyleMenu()]];
+  mn.items = [['Search', ()=>openSearch()], ['Choose dock apps', ()=>openPicker()], ...(nuvioInDock() ? [] : [['Hero shows…', ()=>openHeroSrc()]]), [() => 'Style: ' + ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night', blocks:'Blocks'})[STYLE] + '…', ()=>openStyleMenu()]];
   if (FLOW && !SLANT && apps.some(a => a.pkg === TOD)) mn.items.push([() => 'TOD look: ' + (TODLOOK === 'clash' ? 'Club clash' : 'Floodlights') + '…', ()=>openTodLookMenu()]);
   if (hasSportzX() || FAV.length) mn.items.push(['Favourite teams & alerts…', ()=>openFavMenu()]);
   if ((hasSportzX() || FAV.length) && FLOW && !SLANT) mn.items.push([() => 'Live score: ' + (tickPos() === 'logo' ? 'Beside the logo' : 'Bottom corner'), ()=>toggleTickPos()]);   // Cover: always the scoreboard by the logo
@@ -3814,7 +3826,7 @@ const lsMpLine = () => { let m = {}; try { m = typeof A.mpTaste === 'function' ?
 const lsNextLang = () => { const l = A.getPref('aiLang'); A.setPref('aiLang', l === '' ? 'en' : l === 'en' ? 'fr' : ''); };
 const lsHm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const LS_SECS = [
-  { id:'look', g:'◐', name:'Look', val:() => ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night'})[STYLE] },
+  { id:'look', g:'◐', name:'Look', val:() => ({cover:'Cover', flow:'Coverflow', slant:'Slant', catalogue:'Catalogue', night:'Night', blocks:'Blocks'})[STYLE] },
   { id:'dock', g:'▭', name:'Dock', val:() => { const n = apps.filter(a => !a.virtual).length; return n ? n + (n > 1 ? ' apps' : ' app') : 'Empty'; } },
   { id:'foot', g:'◎', name:'Football', val:() => FAV.length ? FAV.length + (FAV.length > 1 ? ' teams' : ' team') : 'No teams' },
   { id:'pray', g:'☾', name:'Prayer times', val:() => { const p = lsPray(); return !p ? '' : p.on ? p.city : 'Off'; } },
@@ -3844,7 +3856,7 @@ function lsClose(){
   ls.open = false; su.open = false; ls.sub = null; ls.dk = null;
   $('lset').classList.remove('show');
   zone = 'apps'; if (ai > apps.length - 1) ai = Math.max(0, apps.length - 1);
-  if (NITE && ls.mode === 'setup') ntHome();
+  if ((NITE || BLK) && ls.mode === 'setup') ntHome();
   renderFocus(); dockFocus();
 }
 // setup: go to step n (6 = Done)
@@ -3855,7 +3867,7 @@ function lsGo(n){
   if (n === 5) { su.open = true; su.i = 0; su.msg = ''; su.undo = false; su.wifi = false; refreshSetup(); }
   if (n === 6 && CAN_SETUP && !A.isHomeSetUp() && typeof A.askListings === 'function') A.askListings();
   ls.zone = n === 2 ? 'dock' : (n === 1 || n === 3 || n === 4) ? 'pane' : 'btns';
-  if (n === 1) ls.i = NITE ? 4 : CAT ? 3 : SLANT ? 2 : COVER ? 1 : 0;
+  if (n === 1) ls.i = BLK ? 5 : NITE ? 4 : CAT ? 3 : SLANT ? 2 : COVER ? 1 : 0;
   lsBuild();
 }
 function lsSub(s){
@@ -3900,8 +3912,9 @@ function lsLookRows(){
     { t:'Coverflow', s:'Your shows as a shelf of posters you flip through', v: FLOW && !SLANT ? '✓  In use' : '', act:() => { if (STYLE !== 'flow') setStyle('flow'); } },
     { t:'Cover', s:'Each app laid out like a magazine page', v: COVER ? '✓  In use' : '', act:() => { if (!COVER) setStyle('cover'); } },
     { t:'Slant', s:'Leaning full-height pictures, with your evening along the bottom', v: SLANT && !CAT ? '✓  In use' : '', act:() => { if (STYLE !== 'slant') setStyle('slant'); } },
-    { t:'Catalogue', s:'A light gallery: one framed picture, the details beside it, made to stay smooth on older boxes', v: CAT && !NITE ? '✓  In use' : '', act:() => { if (STYLE !== 'catalogue') setStyle('catalogue'); } },
+    { t:'Catalogue', s:'A light gallery: one framed picture, the details beside it, made to stay smooth on older boxes', v: CAT && !NITE && !BLK ? '✓  In use' : '', act:() => { if (STYLE !== 'catalogue') setStyle('catalogue'); } },
     { t:'Night', s:'Black, one big black-and-white picture, your apps on the left', v: NITE ? '✓  In use' : '', act:() => { if (!NITE) setStyle('night'); } },
+    { t:'Blocks', s:'Grey, red and black blocks around a black-and-white close-up, the name in giant letters', v: BLK ? '✓  In use' : '', act:() => { if (!BLK) setStyle('blocks'); } },
   ];
 }
 function lsExtrasRows(){
@@ -3997,7 +4010,7 @@ function lsSecDef(id){
   if (id === 'look') {
     const rows = lsLookRows();
     if (FLOW && !SLANT && apps.some(a => a.pkg === TOD)) rows.push({ t:'TOD look', s:'How the TOD screen shows the games', v:(TODLOOK === 'clash' ? 'Club clash' : 'Floodlights') + '  ›', act:() => setTodLook(TODLOOK === 'clash' ? '' : 'clash') });
-    if (CAT && !NITE) rows.push({ t:'Catalogue colours', s:'A light gallery, or the same gallery with the lights down', v:(ctDark() ? 'Dark' : 'Light') + '  ›', act:ctDarkToggle });
+    if (CAT && !NITE && !BLK) rows.push({ t:'Catalogue colours', s:'A light gallery, or the same gallery with the lights down', v:(ctDark() ? 'Dark' : 'Light') + '  ›', act:ctDarkToggle });
     if (SLANT && !CAT && apps.some(a => YT_ALIAS.has(a.pkg))) rows.push({ t:'YouTube look', s:'How the TizenTube screen shows your videos', v:(slYtLook() === 'index' ? 'Contents page' : 'Film still') + '  ›',
       act:() => { A.setPref('ytLook', slYtLook() === 'index' ? '' : 'index'); if (SL.clip && items[h]) renderSlant(items[h]); } });
     rows.push({ t:'Smooth mode', s:'Fewer effects, so slower boxes keep up with the remote', tg:isLite(), act:() => { A.setPref('lite', isLite() ? 'off' : 'on'); applyLite(); } });
@@ -4210,7 +4223,7 @@ function tick(){ const n=new Date(); $('clock').innerHTML = `<b>${pad(n.getHours
 function fit(){ const W=document.documentElement.clientWidth||innerWidth, H=document.documentElement.clientHeight||innerHeight; if (!W || !H) return; const s=Math.min(W/1920, H/1080); $('stage').style.transform=`translate(-50%,-50%) scale(${s})`; }
 addEventListener('resize', fit); fit(); setTimeout(()=>A.log(`viewport ${innerWidth}x${innerHeight} dpr=${devicePixelRatio} doc=${document.documentElement.clientWidth}`),1500); tick(); setInterval(tick, 5000);
 
-$('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
+$('stage').classList.toggle('cover', COVER); $('stage').classList.toggle('flow', FLOW); $('stage').classList.toggle('slant', SLANT); $('stage').classList.toggle('cat', CAT); $('stage').classList.toggle('nite', NITE); $('stage').classList.toggle('blk', BLK); $('stage').classList.toggle('tdp', tpOn()); ctTheme();
 items = homeItems = cacheGet();
 if (items.length) renderHero(true);
 renderFocus();
@@ -4414,6 +4427,7 @@ function srCard(it, on){
 }
 function srRender(){
   if (!sr.open) return;
+  { const S = sr.secs; artAll(S.flatMap(x => (x.items || []).map(y => y.m || y)), () => { if (sr.open && sr.secs === S) srRender(); }); }
   if (CAT) { ctSearch(); return; }   // Catalogue draws its own search (catalogue.js)
   if (SLANT) slSearch();
   $('srQ').innerHTML = sr.q ? `<span>${esc(sr.q)}</span><i></i>` : '<span class="ph">Films, series, YouTube, apps…</span><i></i>';
@@ -4983,6 +4997,7 @@ function cgStepsHtml(cover){
 // Gemini's text in Darija/Arabic reads right to left
 const cgDir = t => /[؀-ۿ]/.test(String(t || '')) ? ' dir="rtl"' : '';
 function cgRender(){
+  { const P = cg.picks; artAll(P, () => { if (cg.open && cg.picks === P) cgRender(); }); }
   if (!cg.open) return;
   const el = $('cg'), ph = cg.phase, B = cgBtns();
   el.classList.toggle('busy', ph === 'listen' || ph === 'work');

@@ -41,7 +41,7 @@ final class Night {
 
     private File dir() { File d = new File(ctx.getCacheDir(), "night1"); d.mkdirs(); return d; }
 
-    /** spec: {u:[picture addresses, best first]} or {club:[[name, espn id], ...], seed, u:[the two badges]}. Answers onNtPic(cb, address or ''). */
+    /** spec: {u:[picture addresses, best first]} or {club:[[name, espn id], ...], seed, u:[the two badges]}; bk:1 (Blocks) adds po, the poster, and makes the face close-up. Answers onNtPic(cb, address or ''). */
     void pic(String cb, String spec, boolean onScreen) {
         if (onScreen) last = cb;
         (onScreen ? now : ahead).execute(() -> {
@@ -56,6 +56,7 @@ final class Night {
         List<String> urls = new ArrayList<>();
         if (club != null) for (int i = 0; i < club.length() && urls.isEmpty(); i++) { String p = clubPhoto(club.getJSONArray(i).optString(0), club.getJSONArray(i).optString(1), o.optInt("seed")); if (!p.isEmpty()) urls.add(p); }
         else for (int i = 0; u != null && i < u.length(); i++) if (!u.optString(i).isEmpty()) urls.add(u.optString(i));
+        if (o.optInt("bk") == 1) return blocks(o.optJSONArray("c"), o.optJSONArray("f"), urls, o.optString("po"), club == null ? null : u);
         for (String x : urls) {
             File f = file(x); if (f.exists()) { f.setLastModified(System.currentTimeMillis()); return Uri.fromFile(f).toString(); }
             try {
@@ -77,6 +78,45 @@ final class Night {
         return n == 0 ? "" : save(f, b, false);
     }
 
+    /** the Blocks style (blocks.js): a black-and-white close-up of a face, saved as JPEG. Pictures are tried in order: c = clean ones (TMDB without lettering,
+     *  the trailer's frames), then f (frames of the trailer or video, clean but for a logo in a corner), then u (the usual photo, which may carry the title), then po (the poster); it stops at a clean one with a big face (BlocksPic.pick). */
+    private String blocks(JSONArray c, JSONArray fr, List<String> urls, String po, JSONArray badges) throws Exception {
+        List<String[]> l = new ArrayList<>();
+        for (int i = 0; c != null && i < c.length(); i++) if (!c.optString(i).isEmpty()) l.add(new String[]{c.optString(i), "c"});
+        for (int i = 0; fr != null && i < fr.length(); i++) if (!fr.optString(i).isEmpty()) l.add(new String[]{fr.optString(i), "f"});
+        for (String x : urls) l.add(new String[]{x, ""});
+        if (!po.isEmpty()) l.add(new String[]{po, ""});
+        StringBuilder key = new StringBuilder("bk2"); for (String[] x : l) key.append(' ').append(x[1]).append(x[0]);
+        File f = new File(dir(), file(key.toString()).getName().replace(".png", ".jpg"));
+        if (f.exists()) { f.setLastModified(System.currentTimeMillis()); return Uri.fromFile(f).toString(); }
+        long t0 = SystemClock.elapsedRealtime(); List<BlocksPic.Src> got = new ArrayList<>(); int tried = 0; java.util.Map<BlocksPic.Src, String> srcUrl = new java.util.IdentityHashMap<>();
+        for (String[] x : l) {
+            if (x[1].isEmpty() && !got.isEmpty()) { BlocksPic.Src p = BlocksPic.pick(got); if (p.f != null && p.clean) break; }   // a clean face already: the lettered ones are not needed
+            if (tried >= 7) break;
+            try { tried++; BlocksPic.Src s = new BlocksPic.Src(get(x[0]), !x[1].isEmpty(), x[1].equals("f")); if (!s.ok()) { s.free(); continue; } got.add(s); srcUrl.put(s, x[0]); if (BlocksPic.enough(s)) break; }
+            catch (java.io.IOException e) { Log.w(TAG, "bk get " + e.getMessage()); }
+        }
+        long t1 = SystemClock.elapsedRealtime(); Bitmap b = null;
+        if (!got.isEmpty()) {
+            BlocksPic.Src s = BlocksPic.pick(got); String u = srcUrl.get(s);
+            if (u != null && u.contains("image.tmdb.org/t/p/w780/")) try {                    // faces were looked for in TMDB's 780 copy: the close-up is cut from the original
+                long t2 = SystemClock.elapsedRealtime(); byte[] big = get(u.replace("/w780/", "/original/")); BlocksPic.Src o = new BlocksPic.Src(s, big);
+                if (o.w > s.w) { Log.i(TAG, "blocks original " + o.w + "x" + o.h + " " + big.length / 1024 + " KB in " + (SystemClock.elapsedRealtime() - t2) + " ms"); s = o; }
+            } catch (Throwable e) { Log.w(TAG, "bk original " + e); }
+            b = BlocksPic.make(s);
+        }
+        for (BlocksPic.Src s : got) s.free();
+        if (b == null && badges != null && badges.length() > 0) {
+            Bitmap[] g = new Bitmap[Math.min(2, badges.length())];
+            for (int i = 0; i < g.length; i++) try { byte[] d = get(badges.optString(i)); g[i] = BitmapFactory.decodeByteArray(d, 0, d.length); } catch (java.io.IOException e) { Log.w(TAG, "badge " + e.getMessage()); }
+            b = BlocksPic.badges(g);
+        }
+        if (b == null) return "";
+        Eclipse.write(f, BlocksPic.jpeg(b)); trim();
+        Log.i(TAG, "blocks " + tried + " tried in " + (t1 - t0) + " ms, make " + (SystemClock.elapsedRealtime() - t1) + " ms, " + f.length() / 1024 + " KB");
+        return Uri.fromFile(f).toString();
+    }
+
     private File file(String key) { return new File(dir(), Integer.toHexString(key.hashCode()) + Integer.toHexString((key + "~").hashCode() * 31 + key.length()) + ".png"); }
 
     private String save(File f, Bitmap b, boolean find) throws Exception {
@@ -88,13 +128,13 @@ final class Night {
         return Uri.fromFile(f).toString();
     }
     private void trim() {
-        File[] l = dir().listFiles((d, n) -> n.endsWith(".png")); if (l == null || l.length <= KEEP) return;
+        File[] l = dir().listFiles((d, n) -> n.endsWith(".png") || n.endsWith(".jpg")); if (l == null || l.length <= KEEP) return;
         long[] t = new long[l.length]; for (int i = 0; i < l.length; i++) t[i] = l[i].lastModified(); long[] s = t.clone(); Arrays.sort(s);
         for (int i = 0; i < l.length; i++) if (t[i] < s[l.length - KEEP]) l[i].delete();
     }
 
     /** a server address that does not answer is given 2.5 s, then the next one is tried (it was 10 s) */
-    private static byte[] get(String u) throws Exception { return Eclipse.get(u, 2500); }
+    private static byte[] get(String u) throws Exception { return u.startsWith("file:") ? Eclipse.bytes(new FileInputStream(Uri.parse(u).getPath())) : Eclipse.get(u, 2500); }   // file: a photo the music page already keeps
     private static Bitmap decode(byte[] d) {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(d, 0, d.length, o);
         o.inSampleSize = o.outHeight >= 2160 ? o.outHeight / 1080 : 1; o.inJustDecodeBounds = false;
