@@ -292,6 +292,7 @@ public class AlertService extends Service {
     /** A quiet card for 9 seconds. It never takes focus, so the remote keeps working in the app underneath. */
     private void show(JSONObject m, String kind, int[] sc, String clock, String extra) {
         Log.i(TAG, "alert: " + kind + " " + m.optString("h") + " v " + m.optString("a") + (sc == null ? "" : " " + sc[0] + "-" + sc[1]) + " " + extra);
+        if (toPage(m, kind, sc, clock, extra)) return;
         final AlertCard.Ev e = ev(m, kind, sc, clock, extra);
         ui.post(() -> {
             if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, e.h + " v " + e.a + " · " + kind, Toast.LENGTH_LONG).show(); return; }
@@ -317,12 +318,29 @@ public class AlertService extends Service {
         });
     }
 
+    /** Blocks, with Lion in front: the alert goes to Lion's grey panel (bknote.js) instead of a card over it */
+    private boolean toPage(JSONObject m, String kind, int[] sc, String clock, String extra) {
+        if (look() != 4 || !MainActivity.front) return false;
+        try {
+            JSONObject j = new JSONObject().put("kind", kind).put("h", m.optString("h")).put("a", m.optString("a"))
+                    .put("hs", AlertCard.shortName(m.optString("h"))).put("as", AlertCard.shortName(m.optString("a"))).put("lg", m.optString("lg"))
+                    .put("clock", clock == null ? "" : clock).put("extra", extra == null ? "" : extra);
+            long t = m.optLong("t", 0);
+            if (t > 0) j.put("time", new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(t)));
+            if (sc != null) j.put("sc", new JSONArray().put(sc[0]).put(sc[1]));
+            boolean ok = MainActivity.toPage("window.onAlertNote && onAlertNote(" + JSONObject.quote(j.toString()) + ")");
+            if (ok) Log.i(TAG, "alert: to Lion's panel");
+            return ok;
+        } catch (Exception ex) { return false; }
+    }
+
     /** Kick-off: a card that takes the remote for 20 s. OK = Watch in SportzX, BACK = not now. Quiet card if SportzX is missing or already open. */
     private void kickOff(JSONObject m) {
         String line = m.optString("h") + " v " + m.optString("a");
         Intent go = getPackageManager().getLeanbackLaunchIntentForPackage(SPORTZX);
         if (go == null) go = getPackageManager().getLaunchIntentForPackage(SPORTZX);
         if (go == null || !Settings.canDrawOverlays(this)) { show(m, "ko", null, "", ""); return; }
+        if (toPage(m, "ko", null, "", "")) return;   // Blocks with Lion in front: its panel asks instead
         if (sportzxOnTop()) { Log.i(TAG, "kick-off: already in SportzX"); return; }
         final Intent open = go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         final AlertCard.Ev ke = ev(m, "ko", null, "", "");

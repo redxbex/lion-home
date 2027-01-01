@@ -426,6 +426,9 @@ public class MainActivity extends Activity {
         // test the match alerts: adb ... --es testAlert cover|flow
         String ta = intent == null ? null : intent.getStringExtra("testAlert");
         if (ta != null) { startForegroundService(new Intent(this, AlertService.class).putExtra("test", 1000L).putExtra("look", ta)); return; }
+        // a Blocks notification from a PC: adb ... --es testNote goal|ko|nogoal|ft|pray|ep|upd|offer|saved|long|miss|all
+        String tn = intent == null ? null : intent.getStringExtra("testNote");
+        if (tn != null) { js("window.bnTest && bnTest(" + JSONObject.quote(tn) + ")"); return; }
         // open a trailer as the Watch trailer button does, from a PC: adb ... --es testTrailer <YouTube id>
         String tr = intent == null ? null : intent.getStringExtra("testTrailer");
         if (tr != null) { Intent tv = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + tr)).setPackage("io.gh.reisxd.tizentube.cobalt").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -641,6 +644,14 @@ public class MainActivity extends Activity {
         if ("badge".equals(kind) && j.optJSONObject("thumbnailBadgeViewModel") != null) { out.add(j.optJSONObject("thumbnailBadgeViewModel").optString("text")); return; }
         if ("content".equals(kind) && j.opt("content") instanceof String) out.add(j.optString("content"));
         for (java.util.Iterator<String> it = j.keys(); it.hasNext(); ) ytTexts(j.opt(it.next()), out, kind, depth + 1);
+    }
+
+    /** runs code in Lion's page if Lion is in front (Blocks shows goal alerts in its own panel then): false = not in front */
+    static boolean toPage(String code) {
+        MainActivity a = self == null ? null : self.get();
+        if (a == null || !front || a.web == null) return false;
+        a.js(code);
+        return true;
     }
 
     void js(final String code) {

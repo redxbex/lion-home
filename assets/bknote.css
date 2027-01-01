@@ -1,0 +1,32 @@
+/* Notifications in Blocks (bknote.js, mockup mockups-v2/blocks/n-notify.html). Every layer that fades is either full size (inset:0) or placed by itself:
+   a moving layer with no size would carry its bottom-placed pieces off the panel until the fade ends (seen in the mockup, 1 Jan). */
+#bkHd,#bkMn,#bkTb{transition:opacity .5s ease,transform .5s ease}
+#bk.bn #bkHd,#bk.bn #bkMn,#bk.bn #bkTb{opacity:0;transform:translateY(10px)}
+#bkNt{position:absolute;inset:0;opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease;pointer-events:none}
+#bk.bn #bkNt{opacity:1;transform:none}
+#bkNt .c{position:absolute;left:48px;right:30px}
+#bkNt .k{font-weight:700;color:#d02005;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkNt .t{margin:10px 0 0 -4px;font-weight:800;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+#bkNt .t2{margin:4px 0 0 -8px;font-weight:800;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+#bkNt .ar{margin-top:6px;font-family:Cairo,sans-serif;font-weight:700;color:#5a5a5a;line-height:1.3;text-align:left}
+#bkNt .s{margin-top:18px;font-weight:600;color:#5a5a5a;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkNt .a{position:absolute;left:48px;right:30px;bottom:92px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+#bkNt .a p{margin:0;color:#8d8d8d;overflow:hidden;text-overflow:ellipsis} #bkNt .a p.on{color:#0a0a0a}
+#bkNt .a p.on:before{content:'';display:inline-block;width:.28em;height:.28em;margin:0 .26em .12em 0;background:#d02005;vertical-align:middle}
+#bkNt .h{position:absolute;left:48px;right:30px;bottom:40px;font-size:24px;font-weight:700;color:#6f6f6f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkNt u{position:absolute;left:0;bottom:0;height:8px;background:#0a0a0a;width:100%}
+/* the red dot on the logo: one is up, or some were missed */
+#bkDot{position:absolute;left:112px;top:40px;width:16px;height:16px;border-radius:50%;background:#d02005;opacity:0;transition:opacity .4s}
+#bk.bndot #bkDot{opacity:1}
+/* the notification has the focus: the red block steps back, as with the kinds */
+#bk.bnf #bkAc{background:#7e1505}
+/* Missed heads the kinds, in red */
+#bkMn p[data-g="x"],#bkMn p[data-g="x"] small{color:#d02005} #bkMn p[data-g="x"].on{color:#d02005}
+/* "Saved" and the like, in the red block */
+#bkAc>b,#bkAc>span,#bkAc>i{transition:opacity .4s ease}
+#bk.am #bkAc>b,#bk.am #bkAc>span,#bk.am #bkAc>i{opacity:0}
+#bkAm{position:absolute;inset:0;opacity:0;transition:opacity .4s ease;pointer-events:none}
+#bk.am #bkAm{opacity:1}
+#bkAm b.lg{right:48px;white-space:normal;line-height:1.12;letter-spacing:-.02em;font-weight:700}
+#bkAm em{position:absolute;right:40px;top:40px;font-style:normal;font-size:60px;font-weight:800;line-height:1}
+.lite #bkHd,.lite #bkMn,.lite #bkTb,.lite #bkNt,.lite #bkDot,.lite #bkAm,.lite #bkAc>b,.lite #bkAc>span,.lite #bkAc>i{transition:none}
