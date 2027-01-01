@@ -115,7 +115,16 @@
 
     <section class="card">
       <h2>AI concierge</h2>
-      <p class="sub" id="aiSub">Ask for something to watch with the remote's mic.</p>
+      <p class="sub" id="gpSub">ChatGPT answers on your ChatGPT plan; Gemini takes over when the plan's limit is reached.</p>
+      <div class="flex mt"><button class="sm pri" id="gpIn">Sign in with ChatGPT</button><button class="sm" id="gpOut">Sign out</button></div>
+      <div id="gpPaste" class="mt" style="display:none">
+        <p class="hint">Sign in on the page that opened. At the end it shows an error page (“127.0.0.1 refused to connect”). That's normal: copy that page's address from the address bar and paste it here.</p>
+        <input id="gpUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…">
+        <div class="flex mt"><button class="sm pri" id="gpDone">Finish sign-in</button><button class="sm" id="gpCancel">Cancel</button></div>
+      </div>
+      <div class="sw mt" id="gpMw" style="display:none"><span>ChatGPT model</span><select id="gpModel"></select></div>
+      <div class="sw mt" id="gpEw" style="display:none"><span>ChatGPT thinking</span><select id="gpEffort"><option value="low">Quick</option><option value="medium">Balanced</option><option value="high">Deep (slower)</option></select></div>
+      <p class="sub mt" id="aiSub">Ask for something to watch with the remote's mic.</p>
       <input id="aiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Gemini API key">
       <div class="flex mt"><button class="sm pri" id="aiSave">Save key</button><button class="sm" id="aiDel">Remove key</button></div>
       <p class="sub mt" id="tmSub">TMDB: better Arabic, Moroccan and world films.</p>
@@ -267,7 +276,7 @@ async function load(){
   $('tvName').textContent = S.name;
   DOCK = (S.settings.dock || '').split(',').filter(p => p && S.apps.some(a => a.pkg === p));
   try { FAV = JSON.parse(S.settings.favTeams || '[]'); } catch(e) { FAV = []; }
-  renderDock(); renderFavs(); renderSegs(); renderKey(); renderAi(); renderTm(); renderMp(); renderUpdate(); renderPrayer(); loadList();
+  renderDock(); renderFavs(); renderSegs(); renderKey(); renderGpt(); renderAi(); renderTm(); renderMp(); renderUpdate(); renderPrayer(); loadList();
   $('alSub').textContent = S.canOverlay ? 'Cards over other apps: kick-off, goals, full time.' : 'Allow them on the TV first: MENU → Favourite teams & alerts.';
 }
 
@@ -400,7 +409,7 @@ $('prCity').onchange = async () => { await set({ prayCity:$('prCity').value }, '
 function renderAi(){
   const k = S.settings.aiKey || '';
   $('aiSub').textContent = k
-    ? `Key …${k.slice(-4)}${S.aiModel ? ' · ' + S.aiModel : ''}. Press the mic button on the remote and ask, e.g. “something dark and short, in Arabic” or “previously on MobLand”.`
+    ? `Gemini key …${k.slice(-4)}${S.aiModel ? ' · ' + S.aiModel : ''}${S.gpt && S.gpt.on ? ' (backup when ChatGPT is over its limit)' : ''}. Press the mic button on the remote and ask, e.g. “something dark and short, in Arabic” or “previously on MobLand”.`
     : 'Press the mic button and ask for something to watch (“something dark and short, in Arabic”); Gemini finds it in Nuvio and YouTube and can recap where you stopped in a series. Get a free key at aistudio.google.com → Get API key, then paste it here. This TV only: paste it on each TV.';
   $('aiKey').value = '';
   $('aiDel').style.display = k ? '' : 'none';
@@ -419,6 +428,46 @@ $('aiSave').onclick = async () => {
   renderAi();
 };
 $('aiDel').onclick = async () => { await set({ aiKey:'' }, 'Key removed'); renderAi(); };
+// ChatGPT (Sign in with ChatGPT: the viewer's plan pays, no key). OpenAI only sends the browser back to 127.0.0.1, so the
+// phone lands on a page that can't load; its address (with a one-time code the TV alone can use) is pasted back here.
+function renderGpt(){
+  const G = S.gpt || {}, pend = localStorage.getItem('gpPend') === '1';
+  $('gpSub').textContent = G.on
+    ? `ChatGPT: signed in${G.email ? ' as ' + G.email : ''}. Ask Lion uses it first; Gemini takes over when your plan's limit is reached${G.paused === 'limit' ? ' (limit reached now: Gemini is answering)' : ''}. Plus: the 5-hour limit is shared with ChatGPT's other apps. This TV only.`
+    : (G.err ? G.err + ' ' : '') + 'Use your ChatGPT Plus or Pro plan for Ask Lion (no API key). Gemini below stays as the backup. Sign in on each TV separately.';
+  $('gpIn').textContent = G.on ? 'Sign in again' : 'Sign in with ChatGPT';
+  $('gpOut').style.display = G.on ? '' : 'none';
+  $('gpPaste').style.display = pend ? '' : 'none';
+  const ms = G.models || [];
+  $('gpMw').style.display = G.on && ms.length ? '' : 'none';
+  $('gpEw').style.display = G.on ? '' : 'none';
+  $('gpEffort').value = G.effort || 'medium';
+  $('gpModel').innerHTML = ms.map(m => `<option value="${esc(m.slug)}"${m.slug === G.model ? ' selected' : ''}>${esc(m.name || m.slug)}</option>`).join('');
+}
+$('gpIn').onclick = async () => {
+  const w = window.open('', '_blank');   // opened now, while the tap still counts (pop-up blockers)
+  try {
+    const r = await api('gptStart', {});
+    if (!r.ok) { if (w) w.close(); return toast(r.error || 'Could not start the sign-in', 4000); }
+    localStorage.setItem('gpPend', '1'); renderGpt();
+    if (w) w.location.href = r.url; else location.href = r.url;
+  } catch(e) { if (w) w.close(); if (e.message !== 'key') toast("Couldn't reach the TV"); }
+};
+$('gpDone').onclick = async () => {
+  const u = $('gpUrl').value.trim();
+  if (!/code=/.test(u)) return toast('Paste the whole address; it has “code=” in it', 3500);
+  toast('Signing in on the TV…', 8000);
+  try {
+    const r = await api('gptFinish', { url:u });
+    if (r.ok) { localStorage.removeItem('gpPend'); $('gpUrl').value = ''; toast('ChatGPT is on' + (r.email ? ' · ' + r.email : '') + (r.model ? ' · ' + r.model : ''), 4000); S = await api('state'); }
+    else toast(r.error || 'Sign-in failed', 6000);
+  } catch(e) { if (e.message !== 'key') toast("Couldn't reach the TV"); }
+  renderGpt();
+};
+$('gpCancel').onclick = () => { localStorage.removeItem('gpPend'); $('gpUrl').value = ''; renderGpt(); };
+$('gpOut').onclick = async () => { try { await api('gptOut', {}); S = await api('state'); toast('Signed out of ChatGPT. Gemini answers now.'); } catch(e) {} renderGpt(); };
+$('gpModel').onchange = async () => { try { S.gpt = await api('gptModel', { model:$('gpModel').value }); toast('ChatGPT model: ' + $('gpModel').selectedOptions[0].textContent); } catch(e) {} renderGpt(); };
+$('gpEffort').onchange = async () => { try { S.gpt = await api('gptModel', { effort:$('gpEffort').value }); toast('ChatGPT thinking: ' + $('gpEffort').selectedOptions[0].textContent); } catch(e) {} renderGpt(); };
 // TMDB key (v3 key or v4 read token): checked here against TMDB, then kept on the TV and sent only to TMDB
 function renderTm(){
   const k = S.settings.tmdbKey || '';

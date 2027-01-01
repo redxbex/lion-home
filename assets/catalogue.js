@@ -195,7 +195,7 @@ function ctCg(btns){
   }
   if (ph === 'recap') {
     const r = cg.recap, range = r.lines.length ? `${r.lines[0].episode}${r.lines.length > 1 ? '–' + r.lines[r.lines.length - 1].episode.replace(/^S\d+\s*/, '') : ''}` : '';
-    const c = ctCgSkel(el, 'recap', `<div class="cc-fr"><i></i><img alt=""></div><div class="cc-ent cc-rec"><div class="cc-k"></div><h2></h2><div class="cc-m"></div><div class="cc-body"></div><div class="cc-b"></div><div class="cc-src">Written by Gemini from the episode summaries · nothing after where you stopped</div></div>`);
+    const c = ctCgSkel(el, 'recap', `<div class="cc-fr"><i></i><img alt=""></div><div class="cc-ent cc-rec"><div class="cc-k"></div><h2></h2><div class="cc-m"></div><div class="cc-body"></div><div class="cc-b"></div><div class="cc-src">Written by ${cgWho()} from the episode summaries · nothing after where you stopped</div></div>`);
     ctCgPic(c, r.poster || r.background || '', r.poster ? 'tall' : 'wide');
     c.querySelector('.cc-k').textContent = 'Previously on' + (range ? ' · ' + range : '');
     c.querySelector('h2').textContent = r.name || '';

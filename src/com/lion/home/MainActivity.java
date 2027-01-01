@@ -1067,15 +1067,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ytSearchAll(final String query, final String cb) { ytSearchWith(query, cb, ""); }
 
-        /** AI concierge: is there a Gemini key (set on the phone page)? */
+        /** AI concierge: signed in to ChatGPT, or a Gemini key (both set on the phone page)? */
         @JavascriptInterface
-        public boolean hasAi() { return Gemini.has(MainActivity.this); }
+        public boolean hasAi() { return Gpt.has(MainActivity.this) || Gemini.has(MainActivity.this); }
 
-        /** AI concierge: one Gemini generateContent turn; the answer comes back to onAi(cb, json) */
+        /** AI concierge: one turn (Gemini's request format, see Gpt.route); the answer comes back to onAi(cb, json) */
         @JavascriptInterface
         public void ai(final String body, final String cb) {
             new Thread(() -> {
-                JSONObject r = Gemini.generate(MainActivity.this, body);
+                JSONObject r = Gpt.route(MainActivity.this, body);   // ChatGPT plan first, Gemini when its limit is reached or it fails
                 if (!r.optBoolean("ok")) Log.w(TAG, "ai: " + r.optString("error"));
                 js("window.onAi && onAi(" + JSONObject.quote(cb) + "," + JSONObject.quote(r.toString()) + ")");
             }).start();

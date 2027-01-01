@@ -4803,7 +4803,9 @@ async function cgTool(name, a){
 }
 
 // Smart mode: say which model answered, and why it wasn't Pro (gemini-3.6-flash -> "Gemini 3.6 Flash")
-const cgModelName = m => String(m || '').replace(/^gemini-/, 'Gemini ').replace(/-preview.*$/, '').replace(/-(\w)/g, (_, x) => ' ' + x.toUpperCase());
+// who answered (ChatGPT on the viewer's plan, or Gemini): for the labels on the Ask Lion screens
+function cgWho(){ let v = cg.via; if (!v) try { v = localStorage.getItem('cgVia'); } catch(e) {} return v === 'gpt' ? 'ChatGPT' : 'Gemini'; }
+const cgModelName = m => String(m || '').replace(/^gpt-/i, 'GPT ').replace(/^gemini-/, 'Gemini ').replace(/-preview.*$/, '').replace(/-(\w)/g, (_, x) => ' ' + x.toUpperCase());
 // the log line for each question: tools (with their arguments and how many results), picks, models, total time
 function cgTraceTool(fc, res){
   const a = fc.args || {}, arg = [a.type, a.year, a.genre, a.language, a.country, a.sort, a.query].filter(Boolean).join(' ')
@@ -4824,7 +4826,7 @@ function cgModelNote(){
 }
 // ---- the loop: Gemini calls tools until it shows something
 async function cgRun(q){
-  const my = ++cg.seq; cg.done = false; cg.t0 = Date.now(); cg.trace = []; cg.wlAsked = false; cg.q1 = q; cg.models = [];
+  const my = ++cg.seq; cg.done = false; cg.fellSaid = false; cg.t0 = Date.now(); cg.trace = []; cg.wlAsked = false; cg.q1 = q; cg.models = [];
   const hasNuvio = A.hasApp(NUVIO);
   const ctx = `Today is ${new Date().toDateString()}. ${hasNuvio ? '' : 'Nuvio is not installed on this TV, so only YouTube can play. '}`;
   const contents = [{ role:'user', parts:[{ text:ctx + tasteText() + '\nRequest: ' + q }] }];
@@ -4833,8 +4835,10 @@ async function cgRun(q){
     if (my !== cg.seq || !cg.open) return;
     if (!r.ok) { cgTraceEnd('failed: ' + r.error); cgSay(r.error); return; }
     cg.model = r.model || ''; cg.pro = r.pro || ''; cg.models.push(cgModelName(cg.model).replace(/^Gemini /, ''));
+    if (r.via) { cg.via = r.via; try { localStorage.setItem('cgVia', r.via); } catch(e) {} }
+    if (r.fell === 'limit' && !cg.fellSaid) { cg.fellSaid = true; toast('ChatGPT plan limit reached · Gemini is answering', 5000); }
     const c = r.data.candidates && r.data.candidates[0], parts = (c && c.content && c.content.parts) || [];
-    if (!parts.length) { cgSay(c && c.finishReason === 'SAFETY' ? 'Gemini wouldn’t answer that one. Try asking another way.' : 'Gemini didn’t answer. Try again.'); return; }
+    if (!parts.length) { cgSay(c && c.finishReason === 'SAFETY' ? cgWho() + ' wouldn’t answer that one. Try asking another way.' : cgWho() + ' didn’t answer. Try again.'); return; }
     contents.push({ role:'model', parts });
     const calls = parts.filter(p => p.functionCall);
     if (!calls.length) { cgSay(parts.map(p => p.text || '').join('').trim() || 'I couldn’t work that out. Try asking another way.'); cgModelNote(); return; }
@@ -5006,7 +5010,7 @@ function cgRender(){
   if (COVER) {
     if (ph === 'listen' || ph === 'work' || ph === 'say') {
       const q = cg.q ? `<div class="cg-cq serif"${cgDir(cg.q)}>“${cgGold(cg.q)}”</div>` : '<div class="cg-cq serif ph">Say what you’d like to watch…</div>';
-      el.innerHTML = `<div class="cg-cdim"></div><div class="cg-desk"><div class="cg-k">Ask Lion Home · Gemini</div>`
+      el.innerHTML = `<div class="cg-cdim"></div><div class="cg-desk"><div class="cg-k">Ask Lion Home · ${cgWho()}</div>`
         + (ph !== 'say' ? `<div class="cg-cmic">${cgWave(9)}${ph === 'listen' ? 'LISTENING' : 'SEARCHING'}</div>` : '') + q
         + (ph === 'say' ? `<div class="cg-cans serif"${cgDir(cg.msg)}>${esc(cg.msg)}</div><div style="margin-top:50px">${btns('cg-cgo')}</div>` : `<div class="cg-cst">${cgStepsHtml(true)}</div>`) + '</div>';
       return;
@@ -5014,7 +5018,7 @@ function cgRender(){
     if (ph === 'pick') {
       const p = cg.picks[cg.pi], alts = cg.picks.filter((_, i) => i !== cg.pi);
       el.innerHTML = `<div class="cg-cres"><div class="bg" style="background-image:url('${esc(p.background)}')"></div>`
-        + (cg.note ? `<div class="nt"${cgDir(cg.note)}><b>${esc(cg.note)}</b></div>` : '<div class="nt">Gemini’s pick</div>')
+        + (cg.note ? `<div class="nt"${cgDir(cg.note)}><b>${esc(cg.note)}</b></div>` : '<div class="nt">' + cgWho() + '’s pick</div>')
         + `<div class="q serif"${cgDir(cg.q)}>“${esc(cg.q)}”</div><div class="post${p.yt ? ' yt' : ''}" style="background-image:url('${esc(p.poster)}')"></div>`
         + `<div class="inf"><div class="cg-k">The pick</div><h1>${esc(p.name)}</h1><div class="m">${esc(p.meta)}</div><div class="w serif"${cgDir(p.reason)}>${esc(p.reason)}</div>${btns('cg-cgo col')}</div>`
         + (alts.length ? `<div class="alts"><div class="h">ALSO CONSIDER</div>${alts.map((x, i) => `<div class="alt${cg.zone === 'alt' && i === cg.ai ? ' on' : ''}"><img class="${x.yt ? 'yt' : ''}" src="${esc(x.poster)}" alt=""><div><b>${esc(x.name)}</b><small>${esc(x.meta)}<br><span${cgDir(x.reason)}>${esc(x.reason)}</span></small></div></div>`).join('')}</div>` : '')
@@ -5025,7 +5029,7 @@ function cgRender(){
       const r = cg.recap, range = r.lines.length ? `${r.lines[0].episode}${r.lines.length > 1 ? '–' + r.lines[r.lines.length - 1].episode.replace(/^S\d+\s*/, '') : ''}` : '';
       el.innerHTML = `<div class="cg-crec"><div class="bg" style="background-image:url('${esc(r.background || '')}')"></div><div class="col"><div class="cg-k">Previously on${range ? ' · ' + esc(range) : ''}</div>`
         + `<h1>${esc(r.name)}</h1><div class="sub">You stopped ${r.part ? 'in' : 'before'} S${r.season} E${r.episode}${r.title ? ' · ' + esc(r.title) : ''}</div>`
-        + `<div class="body serif"${cgDir(r.paragraph)}>${esc(r.paragraph)}</div>${btns('cg-cgo')}</div><div class="cg-src">Written by Gemini from the episode summaries · nothing after where you stopped</div></div>`;
+        + `<div class="body serif"${cgDir(r.paragraph)}>${esc(r.paragraph)}</div>${btns('cg-cgo')}</div><div class="cg-src">Written by ${cgWho()} from the episode summaries · nothing after where you stopped</div></div>`;
       return;
     }
     return;
@@ -5034,7 +5038,7 @@ function cgRender(){
   if (ph === 'listen' || ph === 'work' || ph === 'say') {
     const conds = cgConds();
     const keep = el.querySelector('.cg-sheet');
-    const inner = `<div class="hd"><div class="orbx"></div><div><b>ASK LION HOME</b><small>${ph === 'listen' ? 'Listening' : ph === 'work' ? 'Searching' : 'Answer'} · Gemini</small></div>${ph !== 'say' ? cgWave(12) : ''}</div>`
+    const inner = `<div class="hd"><div class="orbx"></div><div><b>ASK LION HOME</b><small>${ph === 'listen' ? 'Listening' : ph === 'work' ? 'Searching' : 'Answer'} · ${cgWho()}</small></div>${ph !== 'say' ? cgWave(12) : ''}</div>`
       + (cg.q ? `<div class="q"${cgDir(cg.q)}>${esc(cg.q)}</div>` : '<div class="q ph">Say what you’d like to watch…</div>')
       + (conds.length ? `<div class="lab">WHAT I HEARD</div><div class="cond">${conds.map(c => `<div><small>${esc(c[0])}</small><b${cgDir(c[1])}>${esc(c[1])}</b></div>`).join('')}</div>` : '')
       + (ph === 'say' ? `<div class="ans"${cgDir(cg.msg)}>${esc(cg.msg)}</div><div class="go">${btns('cg-fgo')}</div>`
@@ -5052,7 +5056,7 @@ function cgRender(){
           const a = Math.abs(d), s = Math.sign(d);
           return `<div class="c${x.yt ? ' yt' : ''}${a ? '' : ' on'}" style="background-image:url('${esc(x.poster)}');transform:translateX(${s * 300}px) translateZ(${a ? -220 : 60}px) rotateY(${-s * 40}deg);z-index:${10 - a}">`
             + (x.runtime ? `<span class="tag">${esc(x.runtime)}</span>` : '') + `<i class="dm" style="opacity:${a ? .45 : 0}"></i></div>`; }).join('')
-      + `</div><div class="cap"><div class="k"><i class="orbx"></i>Gemini’s pick${n > 1 ? ` · ${cg.pi + 1} of ${n}` : ''}</div><h1>${esc(p.name)}</h1><div class="m">${esc(p.meta)}</div>`
+      + `</div><div class="cap"><div class="k"><i class="orbx"></i>${cgWho()}’s pick${n > 1 ? ` · ${cg.pi + 1} of ${n}` : ''}</div><h1>${esc(p.name)}</h1><div class="m">${esc(p.meta)}</div>`
       + `<div class="w"${cgDir(p.reason)}>${esc(p.reason)}</div>${btns('cg-fgo')}</div></div>`;
     return;
   }
@@ -5061,7 +5065,7 @@ function cgRender(){
     el.innerHTML = `<div class="cg-frec" style="background-image:url('${esc(r.background || '')}')"><div class="p"><div class="k"><i class="orbx"></i>PREVIOUSLY ON</div><h1>${esc(r.name)}</h1>`
       + `<div class="sub">Season ${r.season} · up to where you stopped, ${r.part ? 'in' : 'before'} E${r.episode}${r.title ? ` “${esc(r.title)}”` : ''}</div>`
       + `<ol>${r.lines.map(l => `<li${cgDir(l.text)}><b>${esc(l.episode.replace(/^S\d+\s*/, '') || l.episode)}</b>${esc(l.text)}</li>`).join('')}</ol>${btns('cg-fgo')}</div>`
-      + `<div class="src">Written by Gemini from the episode summaries · nothing after where you stopped</div></div>`;
+      + `<div class="src">Written by ${cgWho()} from the episode summaries · nothing after where you stopped</div></div>`;
   }
 }
 function cgKey(k){

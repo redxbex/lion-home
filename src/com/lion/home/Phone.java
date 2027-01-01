@@ -578,6 +578,18 @@ final class Phone {
                 return;
             }
             case "POST /api/aiTest": send(out, 200, "application/json", Gemini.test(ctx).toString()); return;   // after a Gemini key is saved
+            case "POST /api/gptStart": send(out, 200, "application/json", Gpt.start(ctx).toString()); return;   // the ChatGPT sign-in address for the phone
+            case "POST /api/gptFinish": send(out, 200, "application/json", Gpt.finish(ctx, new JSONObject(body).optString("url")).toString()); return;
+            case "POST /api/gptOut": send(out, 200, "application/json", Gpt.signOut(ctx).toString()); return;
+            case "POST /api/gptModel": {   // this TV only (not in SYNC: each TV signs in by itself)
+                JSONObject g = new JSONObject(body);   // {model} and/or {effort}
+                android.content.SharedPreferences.Editor e = prefs().edit();
+                if (g.has("model")) e.putString("gptModel", g.optString("model"));
+                if (g.has("effort")) e.putString("gptEffort", g.optString("effort"));
+                e.apply();
+                send(out, 200, "application/json", Gpt.status(ctx).toString());
+                return;
+            }
             case "POST /api/mpTest": send(out, 200, "application/json", MovieParadise.test(ctx).toString()); return;   // after a Movie Paradise token is saved
             case "GET /api/teams": send(out, 200, "application/json", teams(q.getOrDefault("q", ""), "1".equals(q.get("online"))).toString()); return;
             case "GET /api/peers": send(out, 200, "application/json", peerList("1".equals(q.get("fresh"))).toString()); return;
@@ -676,6 +688,7 @@ final class Phone {
         s.put("canOverlay", Settings.canDrawOverlays(ctx));
         s.put("prayer", PrayerAlarm.json(ctx));
         s.put("aiModel", prefs().getString("aiModel", ""));
+        s.put("gpt", Gpt.status(ctx));
         JSONObject mp = new JSONObject().put("user", prefs().getString("mpUser", "")).put("at", prefs().getLong("mpAt", 0)).put("err", prefs().getString("mpErr", ""));
         try { JSONObject t = new JSONObject(prefs().getString("mpTaste", "{}"));
             mp.put("rated", t.optJSONArray("rated") == null ? 0 : t.getJSONArray("rated").length()).put("watched", t.optJSONArray("watched") == null ? 0 : t.getJSONArray("watched").length())

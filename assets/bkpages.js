@@ -130,7 +130,7 @@ function bkCg(){
   if (ph === 'recap') {
     const r = cg.recap, range = r.lines.length ? `${r.lines[0].episode}${r.lines.length > 1 ? '–' + r.lines[r.lines.length - 1].episode.replace(/^S\d+\s*/, '') : ''}` : '';
     const c = bkCgSkel(el, 'recap', `<div class="bkc-pn g">${bkTopH()}<small class="k"></small><h2></h2><div class="st"></div></div><div class="bkc-rph"><div class="bph"><img alt=""><u></u></div></div>
-      <div class="bkc-body"></div><div class="bkc-src">Written by Gemini from the episode summaries, nothing after where you stopped</div><div class="bkc-ac r"><b></b><span></span></div><div class="bkc-bt"></div>`);
+      <div class="bkc-body"></div><div class="bkc-src">Written by ${cgWho()} from the episode summaries, nothing after where you stopped</div><div class="bkc-ac r"><b></b><span></span></div><div class="bkc-bt"></div>`);
     bkSet(c.querySelector('.k'), 'textContent', 'Previously on' + (range ? ', ' + range : ''));
     const h = c.querySelector('h2'); if (h._k !== r.name) { h._k = r.name; const b = bkLines(r.name || '', 570), f = Math.min(110, b.f); h.innerHTML = b.l.map(x => `<bdi>${esc(x)}</bdi>`).join('<br>'); h.style.fontSize = f + 'px'; }
     bkSet(c.querySelector('.st'), 'textContent', `You stopped ${r.part ? 'in' : 'before'} S${r.season} E${r.episode}${r.title ? ', “' + r.title + '”' : ''}`);
