@@ -1,219 +1,409 @@
-// The title page (31 Dec, mockups-v2/blocks/m3-series.html, m4-series-more.html, m5-film.html): Down on a film or series in Blocks opens a page about it.
-// Grey panel: the name, the facts, the season as squares (series) or the director (film), and the bands below. Photo top right; under it the red block
-// (what OK does), the trailer (only when chosen: it never plays by itself) and the black block (when it would end; the other actions once focused).
-// The band at the bottom: the episodes, the cast, more like this (Down and Up change band). Cinemeta gives the facts, cast names and episode stills;
-// with a TMDB key the cast photos and characters, the creators, the channel and more like this come from TMDB. Back closes the page.
-const tt = { open:false, it:null, b:[], d:null, row:0, c:0, tab:0, f:{}, mi:0, seq:0, also:{}, stack:[] };
-const TT_ED = 'Episodes', TT_CA = 'Cast', TT_MO = 'More like this';
-const ttTabs = () => { const d = tt.d || {}, t = []; if ((d.eps || []).length) t.push(TT_ED); if ((d.cast || []).length) t.push(TT_CA); if ((d.more || []).length) t.push(TT_MO); return t; };
-const ttRows = () => { const t = ttTabs()[tt.tab], d = tt.d || {}; return t === TT_ED ? d.eps : t === TT_CA ? d.cast : t === TT_MO ? d.more : []; };
-const ttOthers = () => tt.b.slice(1).filter(b => !/trailer/i.test(bkBtn(b)));
-const ttBlocks = () => ['ac', ...(tt.it && tt.it.trailer ? ['tr'] : []), 'en'];
+// A title's world (2 Jan 2027, mockups-v2/blocks/w-world.html, chosen: "floors", the door, one photo on the title page, Episodes and Videos).
+// Down on a film or series in Blocks opens its title page; below it, floors: Episodes, Cast, Videos, Reviews, Made by, More like this (only the
+// ones there is something for). The whole page moves up and down a floor (one moving layer, transform only: light on the TV).
+// On the title page, Episodes and Videos the right side is one photo, with the floor below's name in giant letters cut by the screen's edge (the
+// door); what OK does is listed in the grey panel (the chosen one is the red block). Up/Down walk those rows, past them the floor changes.
+// Cast, Reviews, Made by and More like this keep their blocks. Left/Right walk what is on a floor. OK on a person slides their page in (their
+// other work); OK on one of those, or on More like this, opens that title with the important things only: the path ends there. Back walks back;
+// on a floor, Back goes up to the title page; there, it closes. Cinemeta gives the facts, cast names and episodes; a TMDB key adds the rest.
+const tt = { open:false, it:null, b:[], sub:'', d:null, f:0, fl:['lobby'], i:{}, r:{}, rv:false, deep:[], seq:0, pp:{}, fade:0 };
+const TT_N = { lobby:'', eps:'Episodes', cast:'Cast', vid:'Videos', rev:'Reviews', crew:'Made by', more:'More like this' };
+const TT_ROWS = { lobby:1, eps:1, vid:1 };
+const ttList = k => { const d = tt.d || {}; return k === 'eps' ? d.eps : k === 'cast' ? d.cast : k === 'vid' ? d.vids : k === 'rev' ? d.revs : k === 'crew' ? d.crew : k === 'more' ? d.more : []; };
+const ttCount = k => { const L = ttList(k) || []; return k === 'eps' ? `${L.length} episodes` : k === 'cast' || k === 'crew' ? `${L.length} ${L.length === 1 ? 'person' : 'people'}` : k === 'vid' ? `${L.length} video${L.length === 1 ? '' : 's'}` : k === 'rev' ? `${L.length} review${L.length === 1 ? '' : 's'}` : `${L.length} titles`; };
+const ttE = s => esc(String(s == null ? '' : s));
+const ttImg = (u, cls, st) => u ? `<img class="${cls || ''}" src="${ttE(u)}" alt="" style="${st || ''}" onerror="this.style.opacity=0">` : '';
+const ttCut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const c = s.slice(0, n), p = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return p > n * .55 ? c.slice(0, p + 1) : c.replace(/\s+\S*$/, '') + '…'; };
+const ttYear = s => String(s || '').slice(0, 4);
+const ttMon = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { month:'short', year:'numeric' }); };
+const ttDay = t => new Date(t).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+const ttFS = n => n === 1 ? '1 film or series' : `${n} films and series`;
+const ttInit = n => String(n || '').split(' ').map(x => x[0] || '').join('').slice(0, 2);
 
 // ---- what is known about the title
 async function ttLoad(it){
-  const series = it.type === 'series', d = { img:it.background || '', cast:[], more:[], eps:[], run:tnMin(it.runtime), year:String(it.releaseInfo || '').replace(/[–-]$/, ''), genres:it.genres || [], rating:it.imdbRating || '' };
+  const series = it.type === 'series', d = { img:it.background || '', cast:[], more:[], eps:[], vids:[], revs:[], crew:[], run:tnMin(it.runtime), year:String(it.releaseInfo || '').replace(/[–-]$/, ''), genres:it.genres || [], rating:it.imdbRating || '' };
   const m = it.imdb ? await cinemeta(series ? 'series' : 'movie', it.imdb).catch(() => null) : null;
   if (m) {
     d.run = d.run || tnMin(m.runtime); d.year = d.year || String(m.releaseInfo || m.year || ''); if (!d.genres.length) d.genres = m.genres || m.genre || []; d.rating = d.rating || m.imdbRating || '';
+    d.desc = m.description || it.description || '';
     d.cast = (m.cast || []).slice(0, 8).map(n => ({ n, ch:'', img:'' })); const dr = (m.director || [])[0]; if (dr) d.dir = { n:dr, img:'' };
-    if (series) d.eps = (m.videos || []).filter(v => +v.season > 0 && (v.episode || v.number)).map(v => ({ s:+v.season, e:+(v.episode || v.number), n:v.name || v.title || '', img:v.thumbnail || '', t:Date.parse(v.released || v.firstAired) || 0 }))
+    (m.director || []).slice(0, 2).forEach(n => d.crew.push({ n, r:'Director' })); (m.writer || []).slice(0, 2).forEach(n => { if (!d.crew.some(c => c.n === n)) d.crew.push({ n, r:'Writer' }); });
+    if (series) d.eps = (m.videos || []).filter(v => +v.season > 0 && (v.episode || v.number)).map(v => ({ s:+v.season, e:+(v.episode || v.number), n:v.name || v.title || '', img:v.thumbnail || '', t:Date.parse(v.released || v.firstAired) || 0, o:v.overview || v.description || '' }))
       .sort((a, b) => a.s - b.s || a.e - b.e);
   }
+  const tr = it.trailer || trailerOf(m); if (tr) d.vids = [{ k:tr, n:'Trailer', ty:'Trailer', t:'' }];
   let k = ''; try { k = tmdbKey(); } catch(e) {}
   if (k && it.imdb) try {
     const f = await tmdbGet('find/' + it.imdb, { external_source:'imdb_id' }), T = f.tv_results || [], M = f.movie_results || [];
     const [kind, r] = series && T[0] ? ['tv', T[0]] : M[0] ? ['movie', M[0]] : T[0] ? ['tv', T[0]] : [];
     if (r) {
-      const x = await tmdbGet(`${kind}/${r.id}`, { append_to_response:kind === 'tv' ? 'aggregate_credits,recommendations' : 'credits,recommendations' }), cr = (kind === 'tv' ? x.aggregate_credits : x.credits) || {};
-      const P = p => p ? artUrl(p, 'w185') : '';
-      if ((cr.cast || []).length) d.cast = cr.cast.slice(0, 10).map(c => ({ n:c.name, ch:kind === 'tv' ? ((c.roles || [])[0] || {}).character || '' : c.character || '', img:P(c.profile_path), id:c.id }));
+      d.kind = kind; d.tm = r.id;
+      const x = await tmdbGet(`${kind}/${r.id}`, { append_to_response:(kind === 'tv' ? 'aggregate_credits' : 'credits') + ',recommendations,videos,reviews,images', include_image_language:'null,xx' }), cr = (kind === 'tv' ? x.aggregate_credits : x.credits) || {};
+      const P = p => p ? artUrl(p, 'h632') : '';
+      if ((cr.cast || []).length) d.cast = cr.cast.slice(0, 12).map(c => ({ n:c.name, ch:kind === 'tv' ? ((c.roles || [])[0] || {}).character || '' : c.character || '', img:P(c.profile_path), id:c.id }));
       if (kind === 'movie') { const dr = (cr.crew || []).find(c => c.job === 'Director'); if (dr) d.dir = { n:dr.name, img:P(dr.profile_path), id:dr.id }; d.run = x.runtime || d.run; }
       else { d.by = (x.created_by || []).map(c => c.name).slice(0, 2).join(' and '); d.net = ((x.networks || [])[0] || {}).name || ''; d.run = d.run || (x.episode_run_time || [])[0] || 0; d.tv = r.id; }
-      d.more = ((x.recommendations || {}).results || []).filter(y => y.backdrop_path).slice(0, 10).map(y => ({ tm:y.id, kind:y.media_type || kind, n:y.title || y.name, img:artUrl(y.backdrop_path, 'w780'), y:(y.release_date || y.first_air_date || '').slice(0, 4) }));
+      d.desc = x.overview || d.desc; d.tmv = x.vote_average ? x.vote_average.toFixed(1) : '';
+      d.crew = ttCrew(kind, x, cr) || d.crew;
+      d.more = ((x.recommendations || {}).results || []).filter(y => y.backdrop_path).slice(0, 12).map(y => ({ tm:y.id, kind:y.media_type || kind, n:y.title || y.name, img:artUrl(y.backdrop_path, 'w1280'), th:artUrl(y.backdrop_path, 'w300'), y:ttYear(y.release_date || y.first_air_date), v:y.vote_average ? y.vote_average.toFixed(1) : '', s:y.overview || '' }));
+      const V = ((x.videos || {}).results || []).filter(v => v.site === 'YouTube' && v.key), rank = v => ({ Trailer:0, Teaser:1, Featurette:2, 'Behind the Scenes':3, Clip:4 })[v.type] ?? 5;
+      if (V.length) d.vids = V.sort((a, b) => rank(a) - rank(b) || String(b.published_at).localeCompare(String(a.published_at))).slice(0, 12).map(v => ({ k:v.key, n:v.name || v.type, ty:v.type, t:v.published_at || '' }));
+      d.revs = ((x.reviews || {}).results || []).map(v => ({ a:v.author || (v.author_details || {}).username || 'A reviewer', s:(v.author_details || {}).rating, t:v.created_at, q:ttClean(v.content) })).filter(v => v.q.length > 40).slice(0, 12);
       const a = await artGet(it).catch(() => null); if (a && (a.b || [])[0]) d.img = artUrl(a.b[0][0], 'w1280');
+      // the Videos floor: the title's own pictures without lettering, at full size (YouTube's are small and carry their own words); not the title page's one
+      const lead = a && (a.b || [])[0] ? a.b[0][0] : '', by = (p, q) => q.vote_average - p.vote_average || q.vote_count - p.vote_count;
+      d.bk = ((x.images || {}).backdrops || []).filter(b => !b.iso_639_1 || b.iso_639_1 === 'xx').filter(b => b.width >= 1280 && b.file_path !== lead).sort(by).map(b => b.file_path);
     }
   } catch(e) { A.log('title page tmdb: ' + e); }
   return d;
 }
-// one season's stills and running times from TMDB (once each)
+const ttClean = s => String(s || '').replace(/\r/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/[*_#>`~]+/g, '').replace(/\s+/g, ' ').trim();
+// who made it: the creators or the director first, then writing, music and the camera (one line each, jobs joined)
+function ttCrew(kind, x, cr){
+  const L = [], add = (n, r, id, img) => { if (!n) return; const o = L.find(c => c.n === n); if (o) { if (!o.r.includes(r)) o.r += ' · ' + r; } else L.push({ n, r, id, img }); };
+  const J = { Director:'Director', Screenplay:'Screenplay', Writer:'Writer', Novel:'Novel', Story:'Story', 'Original Music Composer':'Music', 'Director of Photography':'Cinematography', Producer:'Producer' };
+  if (kind === 'tv') {
+    (x.created_by || []).forEach(c => add(c.name, 'Created by', c.id));
+    const C = (cr.crew || []).map(c => ({ ...c, job:(c.jobs || []).sort((a, b) => b.episode_count - a.episode_count)[0] || {} }));
+    for (const j of ['Original Music Composer', 'Director of Photography', 'Writer', 'Director']) C.filter(c => c.job.job === j).sort((a, b) => b.job.episode_count - a.job.episode_count).slice(0, 1).forEach(c => add(c.name, J[j], c.id));
+  } else for (const j of ['Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Director of Photography', 'Producer']) (cr.crew || []).filter(c => c.job === j).slice(0, j === 'Producer' ? 1 : 2).forEach(c => add(c.name, J[j], c.id));
+  return L.length ? L.slice(0, 8) : null;
+}
+// one season's stills, running times and summaries from TMDB (once each)
 function ttSeason(s){
   const d = tt.d; if (!d || !d.tv || d['s' + s]) return; d['s' + s] = 1; const q = tt.seq;
   tmdbGet(`tv/${d.tv}/season/${s}`).then(x => { if (tt.seq !== q) return;
-    for (const e of x.episodes || []) { const y = d.eps.find(z => z.s === s && z.e === e.episode_number); if (y) { if (e.runtime) y.run = e.runtime; if (e.still_path) y.img = artUrl(e.still_path, 'w300'); if (e.name) y.n = e.name; } }
+    for (const e of x.episodes || []) { const y = d.eps.find(z => z.s === s && z.e === e.episode_number); if (y) { if (e.runtime) y.run = e.runtime; if (e.still_path) { y.img = artUrl(e.still_path, 'original'); y.big = 1; } if (e.name) y.n = e.name; if (e.overview) y.o = e.overview; if (e.air_date && !y.t) y.t = Date.parse(e.air_date); } }
     ttDraw(); }).catch(() => {});
+}
+// a person: born where and when, a few lines, and their other work with pictures (TMDB, once each)
+function ttPerson(p){
+  if (!p || !p.id) return null; const c = tt.pp[p.id]; if (c) return c.ok ? c : null;
+  tt.pp[p.id] = { ok:false };
+  tmdbGet(`person/${p.id}`, { append_to_response:'combined_credits' }).then(x => {
+    const cc = x.combined_credits || {}, me = tt.d && tt.d.tm, seen = new Set();
+    const src = p.crew ? (cc.crew || []) : (cc.cast || []);
+    const W = src.filter(y => y.backdrop_path && (y.title || y.name) && y.id !== me && !(y.genre_ids || []).some(g => g === 10767 || g === 10763) && (y.vote_count || 0) > 20)
+      .sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0)).filter(y => !seen.has(y.id) && seen.add(y.id)).slice(0, 14)
+      .map(y => ({ tm:y.id, kind:y.media_type, n:y.title || y.name, img:artUrl(y.backdrop_path, 'w1280'), th:artUrl(y.backdrop_path, 'w300'), r:p.crew ? y.job : y.character || '', y:ttYear(y.release_date || y.first_air_date), v:y.vote_average ? y.vote_average.toFixed(1) : '', s:y.overview || '' }));
+    const pl = String(x.place_of_birth || '').split(',').map(s => s.trim()).filter(Boolean), place = pl.length > 2 ? pl[0] + ', ' + pl[pl.length - 1] : pl.join(', ');
+    tt.pp[p.id] = { ok:true, born:ttYear(x.birthday), place, dept:x.known_for_department === 'Acting' ? 'Actor' : x.known_for_department || '', bio:ttCut(x.biography, 230), works:W, all:seen.size };
+    if (tt.open) ttDraw();
+  }).catch(() => { tt.pp[p.id] = { ok:true, works:[], bio:'', born:'', place:'' }; if (tt.open) ttDraw(); });
+  return null;
 }
 
 // ---- open and close
 function ttOpen(it, btns, sub){
-  tt.stack = []; ttShow(it, btns, sub);
-}
-function ttShow(it, btns, sub){
-  ttBuild(); ttYtStop(); tt.open = true; tt.it = it; tt.b = btns || []; tt.sub = sub || ''; tt.d = null; tt.row = 0; tt.c = 0; tt.tab = 0; tt.f = {}; tt.mi = 0; const q = ++tt.seq;
-  $('bkT').classList.add('on'); ttDraw();
+  ttBuild(); ttYtStop(); Object.assign(tt, { open:true, it, b:btns || [], sub:sub || '', d:null, f:0, fl:['lobby'], i:{}, r:{}, rv:false, deep:[] }); const q = ++tt.seq;
+  const T = $('bkT'); T.classList.add('on'); $('ttD').innerHTML = '';  [...$('ttW').children].forEach(x => x.remove());
+  twPlace(true); ttDraw();
   ttLoad(it).then(d => { if (tt.seq !== q) return; tt.d = d;
-    const se = it.se || (it.ne && (it.ne.list ? it.ne.last : it.ne.next)); if (se && d.eps.length) { const k = d.eps.findIndex(x => x.s === se.s && x.e === se.e); if (k >= 0) tt.f[TT_ED] = k; }
+    const se = it.se || (it.ne && (it.ne.list ? it.ne.last : it.ne.next)); if (se && d.eps.length) { const k = d.eps.findIndex(x => x.s === se.s && x.e === se.e); if (k >= 0) tt.i.eps = k; }
+    tt.fl = ['lobby', ...['eps', 'cast', 'vid', 'rev', 'crew', 'more'].filter(k => (ttList(k) || []).length)];
     ttDraw(); });
 }
 function ttClose(){
-  ttYtStop();
-  if (tt.stack.length) { const p = tt.stack.pop(); ttShow(p.it, p.b, p.sub); return; }
-  tt.open = false; tt.seq++; $('bkT').classList.remove('on'); bk.k.tt = ''; bkShow(true);
+  ttYtStop(); tt.open = false; tt.seq++; const T = $('bkT'); if (T) T.classList.remove('on'); bk.k.tt = ''; bkShow(true);
 }
 function ttBuild(){
   if ($('bkT')) return;
-  $('bk').insertAdjacentHTML('beforeend', `<div id="bkT"><div class="tp g"><div class="tph">${bkTopH()}</div><div class="tn"></div><div class="tf"></div><div class="tx"></div><div class="tm"></div></div>
-  <div class="tp ph"><img alt=""></div><div class="tp ac"><b></b><span></span></div><div class="tp tr"><i></i><b>Trailer</b><span>OK to play</span></div>
-  <div class="tp en"><div class="e1"><b></b><span></span></div><div class="e2"></div></div><div class="tp bnd"></div></div>`);
-  const im = $('bkT').querySelector('.ph img'); im.onload = () => { im.style.opacity = 1; }; im.onerror = () => { im.style.opacity = 0; };
+  $('bk').insertAdjacentHTML('beforeend', `<div id="bkT"><div id="ttW"></div><div id="ttSh"></div><div id="ttD"></div></div>`);
 }
+// the page moves: the floors stacked, one layer; a deeper page slides in from the right over them
+function twPlace(now){
+  const W = $('ttW'); if (!W) return;
+  if (now) { W.style.transition = 'none'; W.offsetWidth; }
+  W.style.transform = `translateY(${-tt.f * 1080}px)` + (tt.deep.length ? ' translateX(-240px)' : '');
+  $('bkT').classList.toggle('deep', tt.deep.length > 0);
+  if (now) { W.offsetWidth; W.style.transition = ''; }
+}
+function ttGo(j){
+  if (j < 0 || j >= tt.fl.length || j === tt.f) return; ttYtStop(); tt.rv = false; tt.f = j; ttDraw(); twPlace();
+  clearTimeout(tt.fade); tt.fade = setTimeout(ttTrim, 800);
+}
+function ttTrim(){ [...$('ttW').children].forEach(el => { if (Math.abs(+el.dataset.j - tt.f) > 1) { el.innerHTML = ''; el.dataset.h = ''; } }); }   // only the floor in view and its neighbours keep pictures
 
 // ---- drawing
 function ttDraw(){
-  if (!tt.open) return; const T = $('bkT'), it = tt.it, d = tt.d || {}, q = s => T.querySelector(s), series = it.type === 'series';
-  // the name, as large as it fits in the grey panel (three lines at most)
-  const L = bkLines(it.name, 560), fs = Math.min(112, Math.round(L.f)), tn = q('.tn');
-  if (tn.dataset.k !== it.name + fs) { tn.dataset.k = it.name + fs; tn.innerHTML = L.l.map(x => `<bdi>${esc(x)}</bdi>`).join('<br>'); tn.style.fontSize = fs + 'px'; }
-  const ft = q('.tf'); ft.style.top = Math.round(150 + L.l.length * fs * .92 + 34) + 'px';
-  const l1 = [series ? 'Series' : 'Film', d.year, series ? d.net : d.run ? tnLen(d.run) : ''].filter(Boolean).join(' · ');
-  const l2 = [(d.genres || []).slice(0, 2).join(', '), d.rating && '★ ' + d.rating].filter(Boolean).join(' · ');
-  const l3 = series ? (d.by ? 'By ' + d.by : '') : it.mylist ? 'On your list' : it.cont ? 'Started' : '';
-  ft.innerHTML = [l1, l2, l3].filter(Boolean).map((x, i) => `<p${i === 2 ? ' class="l"' : ''}>${esc(x)}</p>`).join('') || (tt.d ? '' : '<p class="l">One moment…</p>');
-  // series: the season of the episode in focus, as squares; film: the director
-  const tx = q('.tx'); let h = '';
-  if (series && (d.eps || []).length) {
-    const fi = tt.f[TT_ED] || 0, cur = d.eps[fi] || d.eps[0], s = cur.s, E = d.eps.filter(x => x.s === s), se = it.se, now = Date.now();
-    const on = se && se.s === s ? se.e : 0;
-    h = `<div class="lb">Season ${s}${on ? ` · you’re on E${on}` : ` · ${E.length} episodes`}</div><div class="sq">${E.slice(0, 24).map(x => `<i class="${x.e < on ? 'w' : x.e === on ? 'n' : x.t > now ? 'f' : ''}"></i>`).join('')}</div>`;
-    ttSeason(s);
-  } else if (!series && d.dir) {
-    h = `<div class="dr">${d.dir.img ? `<img src="${esc(d.dir.img)}" alt="">` : `<u>${esc(d.dir.n.split(' ').map(x => x[0]).join('').slice(0, 2))}</u>`}<span>Directed by</span><b>${esc(d.dir.n)}</b></div>`;
+  if (!tt.open) return; const W = $('ttW');
+  for (let j = Math.max(0, tt.f - 1); j <= Math.min(tt.fl.length - 1, tt.f + 1); j++) {
+    let el = W.querySelector(`.fl[data-j="${j}"]`);
+    if (!el) { el = document.createElement('div'); el.className = 'fl'; el.dataset.j = j; el.style.top = j * 1080 + 'px'; W.appendChild(el); }
+    if (ty.on && ty.host && el.contains(ty.host)) continue;
+    const k = tt.fl[j], h = TT_F[k](j);
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; ttImgs(el); }
+    el.classList.toggle('on', j === tt.f && !tt.deep.length);
   }
-  if (tx.dataset.h !== h) { tx.dataset.h = h; tx.innerHTML = h; }
-  // the bands, named at the foot of the grey panel
-  const tabs = ttTabs(); q('.tm').innerHTML = tabs.map((t, i) => `<p class="${i === tt.tab ? 'on' : ''}${i === tt.tab && tt.row === 1 ? ' f' : ''}">${esc(t)}</p>`).join('');
-  // the photo
-  const im = q('.ph img'), u = d.img || it.background || ''; if (im.dataset.u !== u) { im.dataset.u = u; im.style.opacity = 0; if (u) im.src = u; else im.removeAttribute('src'); }
-  // the red block, the trailer, the black block
-  const blocks = ttBlocks(), hasTr = blocks.includes('tr'), ac = q('.ac'), tr = q('.tr'), en = q('.en');
-  ac.style.width = (hasTr ? 510 : 630) + 'px'; tr.style.display = hasTr ? '' : 'none'; en.style.left = (hasTr ? 1500 : 1290) + 'px'; en.style.width = (hasTr ? 420 : 630) + 'px';
-  const lab = tt.b.length ? bkShort(bkBtn(tt.b[0])) : 'Open', afs = Math.min(84, Math.floor(((hasTr ? 510 : 630) - 84) / Math.max(.5, bkW(lab, 800))));
-  ac.children[0].textContent = lab; ac.children[0].style.fontSize = afs + 'px'; ac.children[1].textContent = tt.sub || '';
-  const foc = tt.row === 0 ? blocks[Math.min(tt.c, blocks.length - 1)] : '';
-  ac.classList.toggle('dim', foc !== 'ac'); tr.classList.toggle('on', foc === 'tr'); en.classList.toggle('on', foc === 'en');
-  if (!ty.on) { tr.classList.remove('pl'); tr.children[1].textContent = 'Trailer'; tr.children[2].textContent = 'OK to play'; } else ttYtDraw();
-  // black: when it would end, the actor in focus, or the other actions
-  const e1 = en.children[0], e2 = en.children[1], O = ttOthers(), band = ttTabs()[tt.tab];
-  if (foc === 'en') { e1.style.display = 'none'; e2.style.display = ''; e2.innerHTML = O.length ? O.map((b, i) => `<p class="${i === tt.mi ? 'on' : ''}">${esc(bkBtn(b))}</p>`).join('') : '<p>Nothing else here</p>'; }
-  else {
-    e1.style.display = ''; e2.style.display = 'none';
-    let a = '', b = '';
-    if (tt.row === 1 && band === TT_CA) { const c = (d.cast || [])[tt.f[TT_CA] || 0]; if (c) { a = c.n; const al = c.id && tt.also[c.id]; b = al ? 'Also in ' + al : c.ch ? 'As ' + c.ch : ''; ttAlso(c); } }
-    else if (tt.row === 1 && band === TT_ED) { const x = (d.eps || [])[tt.f[TT_ED] || 0], run = x && (x.run || d.run); if (x && run) { const left = it.se && it.se.s === x.s && it.se.e === x.e && it.cont && /^(\d+)m left/.exec(it.cont.badge || ''); a = 'Ends ' + tnHm(Date.now() + (left ? +left[1] : run) * 6e4); b = left ? `If you resume S${x.s} E${x.e} now` : `If you start S${x.s} E${x.e} now`; } }
-    else { const e = tnEnd({ ...it, rt:d.run }); if (e) { a = e.a; b = e.b; } else if (O.length) { a = 'More'; b = O.map(bkBtn).slice(0, 2).join(', '); } }
-    e1.children[0].textContent = a; e1.children[0].classList.toggle('sm', !/^Ends /.test(a) || a.length > 11); e1.children[1].textContent = b;
-  }
-  // the band
-  ttBand(q('.bnd'), band);
+  [...W.children].forEach(el => { if (+el.dataset.j >= tt.fl.length) el.remove(); });
+  ttDrawDeep();
+  if (ty.on) ttYtDraw();
 }
-function ttBand(el, band){
-  const d = tt.d || {}, R = ttRows() || [], fi = Math.min(tt.f[band] || 0, Math.max(0, R.length - 1)), on = tt.row === 1, it = tt.it;
-  if (!R.length) { el.innerHTML = tt.d ? '' : '<div class="wait">One moment…</div>'; return; }
-  const per = band === TT_CA ? 6 : 4, w = band === TT_CA ? 210 : 315, st = Math.max(0, Math.min(fi - (per === 6 ? 2 : 1), R.length - per));
-  const cell = (x, i) => {
-    const f = on && i === fi ? ' f' : '';
-    if (band === TT_CA) return `<div class="cs${f}">${x.img ? `<img src="${esc(x.img)}" alt="" onerror="this.remove()">` : `<u>${esc(x.n.split(' ').map(y => y[0]).join('').slice(0, 2))}</u>`}<b>${esc(x.n)}</b><em>${esc(x.ch || '')}</em></div>`;
-    if (band === TT_ED) {
-      const se = it.se, me = se && se.s === x.s && se.e === x.e, seen = se && (x.s < se.s || x.s === se.s && x.e < se.e), left = me && it.cont && /^(\d+)m left/.exec(it.cont.badge || '');
-      const k = (d.eps.some(y => y.s !== x.s) ? `S${x.s} ` : '') + 'E' + x.e, sub = seen ? 'watched' : left ? left[1] + ' min left' : x.t > Date.now() ? 'out ' + new Date(x.t).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : (x.run || d.run) ? tnLen(x.run || d.run) : '';
-      return `<div class="ep${f}${seen && !f ? ' dim' : ''}"><i class="no"></i>${x.img ? `<img src="${esc(x.img)}" alt="" onerror="this.remove()">` : ''}${left ? `<s style="width:${Math.max(4, 100 - (it.cont.p ? 100 - it.cont.p : 50))}%"></s>` : ''}<div class="c"><em>${esc(k + (sub ? ' · ' + sub : ''))}</em><b>${esc(x.n || 'Episode ' + x.e)}</b></div></div>`;
+// pictures fade in once they have loaded; a YouTube picture that is only a placeholder takes the smaller one
+function ttImgs(root){
+  root.querySelectorAll('img').forEach(im => {
+    const on = () => { if (/\/maxresdefault\.jpg$/.test(im.src) && im.naturalWidth <= 120) { im.src = im.src.replace('maxresdefault', 'hqdefault'); im.classList.add('hq'); return; } im.classList.add('ld'); };   // hq: 4:3 with bars, scaled past them
+    im.addEventListener('load', on); if (im.complete && im.naturalWidth) on();   // the listener stays: a swapped picture fades in too
+  });
+}
+const ttGp = (inner, foot) => `<div class="tp g">${bkTopH()}${inner}${foot || ''}</div>`;
+const ttCue = j => { const nx = tt.fl[j + 1]; return `<div class="cue"><em>Floor ${j} of ${tt.fl.length - 1}</em><b>${nx ? '↓ ' + ttE(TT_N[nx]) : '↑ Back up'}</b></div>`; };
+const ttSqN = n => Math.ceil(Math.min(30, n) / 10);   // rows of season squares: 10 to a row (44px + a 10px gap in 570px)
+const ttSqY = n => 206 + ttSqN(n) * 54 + 16;          // the first line under squares that start at 206
+const TT_RH = 132;   // a row in the grey panel: the big word and the small line under it, with room below
+const ttRowsH = (A, r, top) => A.map((a, n) => `<div class="oa${n === r ? ' f' : ''}" style="top:${top + n * TT_RH}px"><b>${ttE(a[0])}</b><em>${ttE(a[1] || '')}</em></div>`).join('');
+// the door: the floor below's name at the foot of the photo, cut by the screen's edge
+function ttDoor(j){
+  const nx = tt.fl[j + 1]; if (!nx) return `<div class="dl">↑ Back up</div>`;
+  const w = TT_N[nx], f = Math.floor(Math.min(290, 1190 / Math.max(.5, bkW(w, 800))));
+  return `<div class="dl" style="bottom:${Math.round(f * .65)}px">↓ ${ttE(ttCount(nx))}</div><div class="dr" style="font-size:${f}px;bottom:${-Math.round(f * .22)}px">${ttE(w)}</div>`;
+}
+const ttBig = (t, w, max) => { const L = bkLines(t, w), f = Math.min(max, Math.floor(L.f), L.l.length > 2 && max < 100 ? 64 : 999); return `<div class="ot" style="font-size:${f}px">${L.l.map(x => `<bdi>${ttE(x)}</bdi>`).join('<br>')}</div>`; };
+const ttStrip = (L, i, cap) => { const a = Math.max(0, Math.min(i - 1, L.length - 4)); return L.slice(a, a + 4).map((x, n) => `<div class="st${a + n === i ? ' f' : ''}" style="left:${660 + n * 315}px">${ttImg(x.th || x.img, 'bw')}<div class="c">${cap(x)}</div></div>`).join(''); };
+
+// the title page's rows: what OK does (the first button), the trailer on the photo, one more
+function ttLobbyRows(){
+  const it = tt.it, d = tt.d || {}, B = tt.b || [], R = [], e = tnEnd({ ...it, rt:d.run });
+  if (B[0]) R.push([bkShort(bkBtn(B[0])), [tt.sub, e && e.a.replace('Ends', 'ends')].filter(Boolean).join(' · '), () => ttDo(B[0])]);
+  const tr = it.trailer || (d.vids && d.vids[0] && d.vids[0].k);
+  if (tr) R.push(['Trailer', 'Plays on the photo', () => ttYt(tr, 'Trailer', $('bkT').querySelector('.fl.on .one'))]);
+  const O = B.slice(1).find(b => !/trailer/i.test(bkBtn(b))); if (O && R.length < 3) R.push([bkBtn(O), '', () => ttDo(O)]);
+  if (!R.length) R.push(['Open', '', () => {}]);
+  // as many as fit between the facts and the season squares
+  const L = bkLines(it.name, 560), fs = Math.min(112, Math.floor(L.f)), nf = [1, (d.genres || []).length || d.rating, it.type === 'series' ? d.by : d.dir].filter(Boolean).length;
+  const top = Math.round(150 + L.l.length * fs * .92 + 30) + nf * 42 + 40, fh = ttFootH();
+  return R.slice(0, Math.max(1, Math.floor((1080 - 44 - fh - top) / TT_RH)));
+}
+function ttFootE(){ const it = tt.it, d = tt.d || {}; if (it.type !== 'series' || !(d.eps || []).length) return null; const s = it.se ? it.se.s : d.eps[0].s; return d.eps.filter(x => x.s === s); }
+const ttFootH = () => { const E = ttFootE(); return E ? 96 + ttSqN(E.length) * 54 : 0; };
+function ttSeasonSq(E, on, foc){ const now = Date.now(); return `<div class="sq">${E.slice(0, 30).map(x => `<i class="${x === foc ? 'n' : on && x.s === on.s && x.e < on.e || on && x.s < on.s ? 'w' : !foc && on && x.s === on.s && x.e === on.e ? 'n' : x.t > now ? 'f' : ''}"></i>`).join('')}</div>`; }
+const TT_F = {
+  lobby(j){
+    const it = tt.it, d = tt.d || {}, series = it.type === 'series', L = bkLines(it.name, 560), fs = Math.min(112, Math.floor(L.f));
+    const ft = Math.round(150 + L.l.length * fs * .92 + 30);
+    const l1 = [series ? 'Series' : 'Film', d.year, series ? d.net : d.run ? tnLen(d.run) : ''].filter(Boolean).join(' · ');
+    const l2 = [(d.genres || []).slice(0, 2).join(', '), d.rating && '★ ' + d.rating].filter(Boolean).join(' · ');
+    const l3 = series ? (d.by ? 'By ' + d.by : '') : d.dir ? 'Directed by ' + d.dir.n : '';
+    const F = [l1, l2, l3].filter(Boolean), R = ttLobbyRows(), r = Math.min(tt.r.lobby || 0, R.length - 1);  // ttLobbyRows keeps only what fits
+    let foot = '', fh = 0;
+    if (series && (d.eps || []).length) {
+      const se = it.se, s = se ? se.s : d.eps[0].s, E = ttFootE(); fh = ttFootH();
+      foot = `<div class="lab" style="bottom:${64 + ttSqN(E.length) * 54}px">Season ${s}${se && se.s === s ? ` · you’re on E${se.e}` : ` · ${E.length} episodes`}</div><div class="sqw" style="bottom:50px">${ttSeasonSq(E, se, null)}</div>`;
     }
-    return `<div class="ep${f}"><i class="no"></i><img src="${esc(x.img)}" alt="" onerror="this.remove()"><div class="c"><em>${esc([x.kind === 'tv' ? 'Series' : 'Film', x.y].filter(Boolean).join(' · '))}</em><b>${esc(x.n)}</b></div></div>`;
-  };
-  const h = `<div class="rw ${band === TT_CA ? 'ca' : 'eps'}">${R.slice(st, st + per).map((x, j) => cell(x, st + j)).join('')}</div>`;
-  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    const top = Math.max(ft + F.length * 42 + 40, 1080 - 44 - fh - R.length * TT_RH - 10), n = Math.max(1, Math.min(R.length, Math.floor((1080 - 44 - fh - top) / TT_RH)));
+    return ttGp(`<div class="tn rise" style="font-size:${fs}px">${L.l.map(x => `<bdi>${ttE(x)}</bdi>`).join('<br>')}</div>
+      <div class="tf" style="top:${ft}px">${F.map((x, i) => `<p${i === 2 ? ' class="l"' : ''}>${ttE(x)}</p>`).join('') || (tt.d ? '' : '<p class="l">One moment…</p>')}</div>
+      ${ttRowsH(R.slice(0, n), r, top)}${foot}`)
+      + `<div class="tp one">${ttImg(d.img || it.background, 'f bw', 'object-position:50% 30%')}<i class="shd b"></i>${ttDoor(j)}</div>`;
+  },
+  eps(j){
+    const it = tt.it, d = tt.d, i = Math.min(tt.i.eps || 0, d.eps.length - 1), x = d.eps[i], E = d.eps.filter(y => y.s === x.s), se = it.se;
+    ttSeason(x.s);
+    const me = se && se.s === x.s && se.e === x.e, seen = se && (x.s < se.s || x.s === se.s && x.e < se.e), left = me && it.cont && /^(\d+)m left/.exec(it.cont.badge || ''), run = x.run || d.run, now = Date.now();
+    const R = x.t > now ? [['Not out yet', 'Out ' + ttDay(x.t)]] : [[left ? 'Resume' : seen ? 'Play again' : 'Play', [left ? left[1] + ' min left' : run ? tnLen(run) : '', (left || run) ? 'ends ' + tnHm(now + (left ? +left[1] : run) * 6e4) : ''].filter(Boolean).join(' · ')]];
+    const info = [`Episode ${x.e} of ${E.length}`, x.t ? (x.t > now ? 'out ' : 'aired ') + ttDay(x.t) : ''].filter(Boolean).join(' · ');
+    return ttGp(`<div class="sm">${ttE(it.name)} · Season ${x.s}</div><div class="sqw" style="top:206px">${ttSeasonSq(E, se, x)}</div>
+      <div class="fc" style="top:${ttSqY(E.length)}px">${ttE(info)}</div><div class="tx" style="top:${ttSqY(E.length) + 58}px">${ttE(ttCut(x.o, 300))}</div>
+      <div class="hn" style="top:${ttSqY(E.length) + 384}px">Left and right: episodes</div>${ttRowsH(R, 0, 1080 - 118 - TT_RH)}`)
+      + `<div class="tp one">${ttImg(x.img || d.img, 'f bw', 'object-position:50% 40%')}<i class="shd t"></i><i class="shd b"></i>${ttBig(x.n || 'Episode ' + x.e, 1160, 124)}${ttDoor(j)}</div>`;
+  },
+  cast(j){
+    const it = tt.it, L = tt.d.cast, i = Math.min(tt.i.cast || 0, L.length - 1), c = L[i], a = Math.max(0, Math.min(i - 1, L.length - 5));
+    const p = j === tt.f ? ttPerson(c) : (c.id && tt.pp[c.id] && tt.pp[c.id].ok ? tt.pp[c.id] : null), nf = Math.min(76, Math.floor(570 / Math.max(.5, bkW(c.n, 800))));
+    return ttGp(`<div class="sm">${ttE(it.name)}</div><div class="h1 rise" style="top:190px;font-size:150px">Cast</div>
+      <div class="h1" style="top:420px;font-size:${nf}px">${ttE(c.n)}</div>${c.ch ? `<div class="fc l" style="top:${420 + nf + 18}px">as ${ttE(c.ch)}</div>` : ''}
+      ${p && (p.born || p.place) ? `<div class="fc" style="top:${420 + nf + 66}px;font-size:26px">${ttE(['Born ' + p.born, p.place].filter(x => x && x !== 'Born ').join(' · '))}</div>` : ''}
+      ${c.id ? `<div class="hn" style="top:${420 + nf + 130}px">OK: their other work</div>` : ''}`, ttCue(j))
+      + L.slice(a, a + 5).map((x, n) => `<div class="pt${a + n === i ? ' f' : ''}" style="left:${660 + n * 252}px">${x.img ? ttImg(x.img) : `<u>${ttE(ttInit(x.n))}</u>`}<div class="c"><b>${ttE(x.n)}</b><em>${ttE(x.ch || '')}</em></div></div>`).join('')
+      + `<div class="tp r act" style="left:660px;top:780px;width:420px;height:300px"><b style="font-size:76px;line-height:.95">Their<br>work</b><span>${p && p.works ? p.works.length ? ttFS(p.all) : 'Nothing found' : c.id ? 'Films and series' : 'Needs a TMDB key'}</span></div>
+      <div class="tp k" style="left:1080px;top:780px;width:840px;height:300px"><div class="tx w">${ttE(p ? p.bio : '')}</div></div>`;
+  },
+  vid(j){
+    const it = tt.it, L = tt.d.vids, i = Math.min(tt.i.vid || 0, L.length - 1), v = L[i], r = Math.min(tt.r.vid || 0, L.length > 1 ? 1 : 0);
+    const R = [['Play', 'Plays on the photo'], ...(L.length > 1 ? [['Play them all', `${L.length} videos, one after another`]] : [])];
+    // the video's own picture often carries its name: the name goes in the grey panel, the picture stays clean
+    const VL = bkLines(v.n, 570), vf = Math.min(60, Math.floor(VL.f)), y0 = ttSqY(L.length), y1 = y0 + VL.l.length * vf * .98 + 22;
+    return ttGp(`<div class="sm">${ttE(it.name)} · Videos</div><div class="sqw" style="top:206px"><div class="sq">${L.map((x, n) => `<i class="${n === i ? 'n' : ''}"></i>`).join('')}</div></div>
+      <div class="h1" style="left:46px;top:${y0}px;font-size:${vf}px;line-height:.98">${VL.l.map(x => `<bdi>${ttE(x)}</bdi>`).join('<br>')}</div>
+      <div class="fc" style="top:${y1}px">Video ${i + 1} of ${L.length}${v.ty && v.ty !== v.n ? ' · ' + ttE(v.ty) : ''}</div>${v.t ? `<div class="fc l" style="top:${y1 + 42}px">${ttE(ttDay(Date.parse(v.t)))}</div>` : ''}
+      <div class="hn" style="top:660px">Left and right: videos<br>Back stops one that plays</div>${ttRowsH(R, r, 1080 - 118 - R.length * TT_RH)}`)
+      + `<div class="tp one">${ttImg((tt.d.bk || []).length ? artUrl(tt.d.bk[i % tt.d.bk.length], 'original') : `https://i.ytimg.com/vi/${encodeURIComponent(v.k)}/maxresdefault.jpg`, 'f bw', 'object-position:50% 40%')}<i class="shd b"></i>${ttDoor(j)}</div>`;
+  },
+  rev(j){
+    const it = tt.it, d = tt.d, L = d.revs, i = Math.min(tt.i.rev || 0, L.length - 1), v = L[i], nx = L[(i + 1) % L.length], full = tt.rv && j === tt.f;
+    const q = full ? ttCut(v.q, 1300) : ttCut(v.q, 280), qf = q.length < 120 ? 64 : q.length < 200 ? 56 : q.length < 300 ? 48 : q.length < 600 ? 38 : q.length < 900 ? 32 : 27;
+    const score = d.rating || d.tmv || '';
+    return ttGp(`<div class="sm">${ttE(it.name)}</div><div class="h1 rise" style="top:190px;font-size:140px">Reviews</div>
+      ${score ? `<div class="h1" style="left:34px;top:390px;font-size:230px;letter-spacing:-.06em">${ttE(score)}</div><div class="fc l" style="top:630px">${d.rating ? 'IMDb' + (d.tmv ? ' · TMDB ' + d.tmv : '') : 'TMDB'}</div>` : ''}
+      <div class="hn" style="top:700px">Left and right: reviews<br>OK: ${full ? 'the start again' : 'read it all'}</div>`, ttCue(j))
+      + `<div class="tp k" style="left:660px;top:0;width:1260px;height:780px"><div class="q1">“</div><div class="qt" style="font-size:${qf}px;top:${full ? 170 : 220}px">${ttE(q)}</div>
+        <div class="qa"><b>${ttE(v.a)}</b>${v.s ? ` · ★ ${ttE(v.s)} / 10` : ''}${v.t ? ' · ' + ttE(ttMon(v.t)) : ''}</div></div>
+      <div class="tp r act" style="left:660px;top:780px;width:420px;height:300px"><b style="font-size:80px;line-height:.95">${full ? 'The<br>start' : 'Read<br>it all'}</b><span>${i + 1} of ${L.length}</span></div>
+      <div class="tp k2" style="left:1080px;top:780px;width:840px;height:300px">${L.length > 1 ? `<div class="lab" style="top:40px">Next</div><div class="tx d" style="top:88px">“${ttE(ttCut(nx.q, 150))}”</div>` : ''}</div>`;
+  },
+  crew(j){
+    const it = tt.it, L = tt.d.crew, i = Math.min(tt.i.crew || 0, L.length - 1), a = Math.max(0, Math.min(i - 1, L.length - 4));
+    return ttGp(`<div class="sm">${ttE(it.name)}</div><div class="h1 rise" style="top:190px;font-size:140px">Made by</div>
+      <div class="fc l" style="top:360px">${ttE(ttCount('crew'))}</div><div class="hn" style="top:430px">Left and right: the people${L.some(c => c.id) ? '<br>OK: their other work' : ''}</div>`, ttCue(j))
+      + L.slice(a, a + 4).map((c, n) => { const f = Math.min(104, Math.floor(1160 / Math.max(.5, bkW(c.n, 800)))); return `<div class="cr${a + n === i ? ' f' : ''}" style="top:${n * 270}px"><b style="font-size:${f}px">${ttE(c.n)}</b><em>${ttE(c.r)}</em>${c.id ? '<s>OK · their work</s>' : ''}</div>`; }).join('');
+  },
+  more(j){
+    const it = tt.it, L = tt.d.more, i = Math.min(tt.i.more || 0, L.length - 1), m = L[i];
+    return ttGp(`<div class="sm">${ttE(it.name)}</div><div class="h1 rise" style="top:190px;font-size:120px;line-height:.92">More<br>like this</div>
+      <div class="fc l" style="top:430px">${ttE(ttCount('more'))}</div><div class="hn" style="top:500px">OK opens it<br>The path ends there</div>`, ttCue(j))
+      + `<div class="tp" style="left:660px;top:0;width:1260px;height:540px">${ttImg(m.img, 'f bw')}<i class="shd b"></i>${ttBig(m.n, 1160, 110).replace('class="ot"', 'class="ot bt"')}</div>
+      <div class="tp r act" style="left:660px;top:540px;width:420px;height:240px"><b>Open</b><span>${ttE([m.kind === 'tv' ? 'Series' : 'Film', m.y, m.v && '★ ' + m.v].filter(Boolean).join(' · '))}</span></div>
+      <div class="tp k" style="left:1080px;top:540px;width:840px;height:240px"><div class="tx w" style="top:38px;font-size:26px">${ttE(ttCut(m.s, 230))}</div></div>`
+      + ttStrip(L, i, x => `<em>${ttE([x.kind === 'tv' ? 'Series' : 'Film', x.y].filter(Boolean).join(' · '))}</em><b>${ttE(x.n)}</b>`);
+  },
+};
+
+// ---- deeper: a person (their other work), then one title with the important things only: the path ends there
+function ttDrawDeep(){
+  const D = $('ttD');
+  [...D.children].forEach((el, n) => { if (n >= tt.deep.length && !el.classList.contains('out')) { el.classList.add('out'); el.style.transform = 'translateX(1920px)'; setTimeout(() => el.remove(), 650); } });
+  tt.deep.forEach((x, n) => {
+    let el = D.children[n];
+    if (!el || el.classList.contains('out')) { el = document.createElement('div'); el.className = 'dp'; el.style.transform = 'translateX(1920px)'; D.insertBefore(el, D.children[n] || null); el.offsetWidth; }
+    if (ty.on && ty.host && el.contains(ty.host)) return;
+    const h = x.k === 'person' ? ttPersonH(x) : ttEndH(x);
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; ttImgs(el); }
+    el.classList.toggle('on', n === tt.deep.length - 1); el.classList.toggle('bk', n < tt.deep.length - 1);
+    el.style.transform = n < tt.deep.length - 1 ? 'translateX(-240px)' : 'none';
+  });
 }
-// what else the actor in focus was in (TMDB, once each)
-function ttAlso(c){
-  if (!c.id || tt.also[c.id] !== undefined) return; tt.also[c.id] = '';
-  tmdbGet(`person/${c.id}/combined_credits`).then(x => {
-    const me = String(tt.it.name || '').toLowerCase(), seen = new Set();
-    tt.also[c.id] = (x.cast || []).filter(y => (y.title || y.name) && (y.vote_count || 0) > 300 && String(y.title || y.name).toLowerCase() !== me && !(y.genre_ids || []).includes(10767) && !(y.genre_ids || []).includes(10763))
-      .sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0)).map(y => y.title || y.name).filter(n => !seen.has(n) && seen.add(n)).slice(0, 4).join(', ');
-    if (tt.open) ttDraw();
-  }).catch(() => {});
+function ttPersonH(x){
+  const p = ttPerson(x.p), it = tt.it, from = x.p.crew ? 'Made by' : 'Cast', parts = x.p.n.split(' '), two = parts.length > 1 ? [parts[0], parts.slice(1).join(' ')] : [x.p.n];
+  const f = Math.min(124, Math.floor(570 / Math.max(.5, ...two.map(s => bkW(s, 800)))));
+  const W = p ? p.works : [], i = Math.min(x.i, Math.max(0, W.length - 1)), w = W[i];
+  const top = `<div class="sm">${from} · ${ttE(it.name)}</div><div class="h1 rise" style="top:196px;font-size:${f}px;line-height:.9">${two.map(ttE).join('<br>')}</div>
+    <div class="fc" style="top:${196 + two.length * f * .9 + 40}px">${ttE([p && p.dept || x.p.r, p && p.born && 'born ' + p.born, p && p.place].filter(Boolean).join(' · '))}</div>
+    <div class="fc l" style="top:${196 + two.length * f * .9 + 82}px">${p ? W.length ? `${ttFS(p.all)}${p.all > 1 ? ' · best known first' : ''}` : 'Nothing else found' : 'One moment…'}</div>
+    <div class="hn" style="top:${196 + two.length * f * .9 + 170}px">Left and right: their work<br>OK opens it · Back: ${from}</div>`;
+  const foot = `<div class="crumb">${ttE(it.name)} › ${from} › <b>${ttE(x.p.n)}</b></div>`;
+  if (!w) return ttGp(top, foot) + `<div class="tp k" style="left:660px;top:0;width:1260px;height:1080px"></div>`;
+  return ttGp(top, foot)
+    + `<div class="tp" style="left:660px;top:0;width:1260px;height:540px">${ttImg(w.img, 'f bw')}<i class="shd b"></i>${ttBig(w.n, 1160, 110).replace('class="ot"', 'class="ot bt"')}</div>
+    <div class="tp r act" style="left:660px;top:540px;width:420px;height:240px"><b>Open</b><span>${w.r ? (x.p.crew ? ttE(w.r) : 'as ' + ttE(w.r)) : ''}</span></div>
+    <div class="tp k" style="left:1080px;top:540px;width:840px;height:240px"><div class="lab w" style="top:38px">${ttE([w.kind === 'tv' ? 'Series' : 'Film', w.y, w.v && '★ ' + w.v].filter(Boolean).join(' · '))}</div><div class="tx w" style="top:84px;font-size:26px">${ttE(ttCut(w.s, 200))}</div></div>`
+    + ttStrip(W, i, y => `<em>${y.r ? (x.p.crew ? ttE(y.r) : 'as ' + ttE(y.r)) : ttE(y.y)}</em><b>${ttE(y.n)}</b>`);
+}
+function ttEndH(x){
+  const n = x.it, L = bkLines(n.name, 560), fs = Math.min(112, Math.floor(L.f)), ft = Math.round(150 + L.l.length * fs * .92 + 30), B = x.b || [];
+  const l1 = [n.type === 'series' ? 'Series' : 'Film', String(n.releaseInfo || '').replace(/[–-]$/, ''), tnMin(n.runtime) ? tnLen(tnMin(n.runtime)) : ''].filter(Boolean).join(' · ');
+  const l2 = [(n.genres || []).slice(0, 2).join(', '), n.imdbRating && '★ ' + n.imdbRating].filter(Boolean).join(' · ');
+  const F = [l1, l2, x.role].filter(Boolean), lab = B[0] ? bkShort(bkBtn(B[0])) : 'Not on Nuvio', c = x.c || 0, tr = !!n.trailer;
+  const af = Math.min(96, Math.floor(426 / Math.max(.5, bkW(lab, 800))));
+  return ttGp(`<div class="tn rise" style="font-size:${fs}px">${L.l.map(s => `<bdi>${ttE(s)}</bdi>`).join('<br>')}</div>
+    <div class="tf" style="top:${ft}px">${F.map((s, i) => `<p${i === 2 ? ' class="l"' : ''}>${ttE(s)}</p>`).join('')}</div>
+    <div class="lab dk" style="top:${ft + F.length * 42 + 70}px">The path ends here</div><div class="hn" style="top:${ft + F.length * 42 + 112}px">Back: ${ttE(x.back)}</div>`,
+    `<div class="crumb w">${x.path}</div>`)
+    + `<div class="tp one end">${ttImg(n.background, 'f bw', 'object-position:50% 30%')}</div>
+    <div class="tp r act${c === 0 ? '' : ' dim'}" style="left:660px;top:780px;width:${tr ? 510 : 840}px;height:300px"><b style="font-size:${af}px">${ttE(lab)}</b><span>${B[0] ? ttE(bkBtn(B[0]).replace(/^\S+\s*/, '')) : ''}</span></div>
+    ${tr ? `<div class="tp k2 trb${c === 1 ? ' on' : ''}" style="left:1170px;top:780px;width:330px;height:300px"><i class="pl"></i><b>Trailer</b><span>OK to play</span></div>` : ''}
+    <div class="tp k" style="left:${tr ? 1500 : 1500}px;top:780px;width:420px;height:300px"><div class="tx w" style="left:40px;right:36px;top:40px;font-size:24px">${ttE(ttCut(n.description, 190))}</div></div>`;
+}
+// a title from the person's work or More like this: looked up by its IMDb id, then shown; nothing deeper from there
+function ttEnd(x, role, back, path){
+  tmdbGet(`${x.kind}/${x.tm}/external_ids`).then(e => {
+    if (!tt.open) return; if (!e.imdb_id) { toast('Not on Nuvio’s list'); return; }
+    const n = { section:'more', imdb:e.imdb_id, type:x.kind === 'tv' ? 'series' : 'movie', name:x.n, background:x.img, releaseInfo:x.y, genres:[] };
+    cinemeta(n.type, n.imdb).then(m => { if (m) { n.poster = m.poster; n.logo = m.logo; n.description = m.description; n.imdbRating = m.imdbRating; n.genres = m.genres || m.genre || []; n.runtime = m.runtime; n.trailer = trailerOf(m); n.releaseInfo = m.releaseInfo || n.releaseInfo; }
+      if (!n.description) n.description = x.s || '';
+      if (!tt.open) return; ttYtStop(); tt.deep.push({ k:'end', it:n, b:buttonsFor(n), role, back, path, c:0 }); twPlace(); ttDraw(); }).catch(() => toast('Couldn’t look it up'));
+  }).catch(() => toast('Couldn’t look it up'));
 }
 
 // ---- the remote
 function ttKey(k){
-  const blocks = ttBlocks(), tabs = ttTabs(), R = ttRows() || [];
   if (ty.on) {
     if (k === 'back') { ttYtStop(); ttDraw(); return; }
     if (ty.full) { if (k === 'ok') { ty.full = false; ttYtDraw(); } return; }
+    if (k === 'ok') { ty.full = true; ttYtDraw(); return; }
+    ttYtStop();   // any other key: the video stops, the key does what it always does
   }
-  if (k === 'back') { if (tt.row === 0 && blocks[tt.c] === 'en' && tt.mi > 0) tt.mi = 0; else ttClose(); ttDraw(); return; }
-  if (tt.row === 0) {
-    const b = blocks[Math.min(tt.c, blocks.length - 1)], O = ttOthers();
-    if (k === 'left' && tt.c > 0) tt.c--; else if (k === 'right' && tt.c < blocks.length - 1) { tt.c++; tt.mi = 0; }
-    else if (b === 'en' && (k === 'up' || k === 'down') && O.length > 1 && (k === 'up' ? tt.mi > 0 : tt.mi < O.length - 1)) tt.mi += k === 'up' ? -1 : 1;
-    else if (k === 'down' && tabs.length) { tt.row = 1; tt.tab = 0; }
-    else if (k === 'ok' || k === 'play') {
-      if (b === 'ac' || k === 'play') ttDo(tt.b[0]); else if (b === 'tr') ttTrailer(); else if (O[tt.mi]) ttDo(O[tt.mi]);
+  const top = tt.deep[tt.deep.length - 1];
+  if (top) return ttDeepKey(top, k);
+  const F = tt.fl[tt.f], L = ttList(F) || [];
+  if (k === 'back') { if (tt.rv) { tt.rv = false; ttDraw(); return; } if (tt.f > 0) ttGo(0); else ttClose(); return; }
+  if (k === 'up' || k === 'down') {
+    if (TT_ROWS[F]) {
+      const n = F === 'lobby' ? ttLobbyRows().length : F === 'vid' ? (L.length > 1 ? 2 : 1) : 1, r = (tt.r[F] || 0) + (k === 'down' ? 1 : -1);
+      if (r >= 0 && r < n) { tt.r[F] = r; ttDraw(); return; }
     }
-  } else {
-    const band = tabs[tt.tab], fi = tt.f[band] || 0;
-    if (k === 'left' && fi > 0) tt.f[band] = fi - 1; else if (k === 'right' && fi < R.length - 1) tt.f[band] = fi + 1;
-    else if (k === 'up') { if (tt.tab > 0) tt.tab--; else tt.row = 0; }
-    else if (k === 'down' && tt.tab < tabs.length - 1) tt.tab++;
-    else if (k === 'ok') ttPick(band, R[fi]);
-    else if (k === 'play') ttDo(tt.b[0]);
+    return ttGo(tt.f + (k === 'down' ? 1 : -1));
   }
-  ttDraw();
+  if (k === 'left' || k === 'right') {
+    if (F === 'lobby' || L.length < 2) return;
+    const i = (tt.i[F] || 0) + (k === 'right' ? 1 : -1); if (i < 0 || i >= L.length) return;
+    tt.i[F] = i; tt.rv = false; ttDraw(); return;
+  }
+  if (k === 'play' && F === 'lobby') { ttDo(tt.b[0]); return; }
+  if (k !== 'ok' && k !== 'play') return;
+  const i = tt.i[F] || 0, x = L[i], it = tt.it;
+  if (F === 'lobby') { const R = ttLobbyRows(), a = R[Math.min(tt.r.lobby || 0, R.length - 1)]; if (a && a[2]) a[2](); return; }
+  if (F === 'eps') { if (!x || x.t > Date.now()) return; if (typeof A.openNuvioEp === 'function' && A.hasApp(NUVIO)) A.openNuvioEp(it.imdb, it.name, x.s, x.e, it.poster || '', it.background || '', it.logo || ''); else ttDo(tt.b[0]); return; }
+  if (F === 'vid') { if (x) { ty.all = (tt.r.vid || 0) === 1; ttYt(x.k, x.n, $('bkT').querySelector('.fl.on .one')); } return; }
+  if (F === 'rev') { tt.rv = !tt.rv; ttDraw(); return; }
+  if ((F === 'cast' || F === 'crew') && x && x.id) { ttYtStop(); tt.deep.push({ k:'person', p:{ ...x, crew:F === 'crew' }, i:0 }); twPlace(); ttDraw(); return; }
+  if (F === 'more' && x) ttEnd(x, '', 'More like this', `${ttE(it.name)} › More like this › <b>${ttE(x.n)}</b>`);
+}
+function ttDeepKey(x, k){
+  if (k === 'back') { tt.deep.pop(); ttYtStop(); twPlace(); ttDraw(); return; }
+  if (x.k === 'person') {
+    const p = ttPerson(x.p), W = p ? p.works : [];
+    if ((k === 'left' || k === 'right') && W.length > 1) { const i = x.i + (k === 'right' ? 1 : -1); if (i >= 0 && i < W.length) { x.i = i; ttDraw(); } return; }
+    if ((k === 'ok' || k === 'play') && W[x.i]) { const w = W[x.i], it = tt.it, from = x.p.crew ? 'Made by' : 'Cast';
+      ttEnd(w, w.r ? (x.p.crew ? `${x.p.n} · ${w.r}` : `${x.p.n} as ${w.r}`) : x.p.n, x.p.n, `${ttE(it.name)} › ${from} › ${ttE(x.p.n)} › <b>${ttE(w.n)}</b>`); }
+    return;
+  }
+  // the end of the path: the red block (what OK does) and the trailer
+  const tr = !!x.it.trailer;
+  if (k === 'left' && x.c > 0) { x.c = 0; ttDraw(); return; }
+  if (k === 'right' && tr && x.c < 1) { x.c = 1; ttDraw(); return; }
+  if (k === 'play' || (k === 'ok' && x.c === 0)) { ttDo(x.b[0]); return; }
+  if (k === 'ok' && x.c === 1) ttYt(x.it.trailer, 'Trailer', $('ttD').lastElementChild.querySelector('.one'));
 }
 function ttDo(b){ if (!b) return; const r = b[1](); if (r === false) toast(`Couldn't open it`); if (tt.open && r === true) ttDraw(); }
-// ---- the trailer, inside the picture block: only on OK, never by itself. OK again = full screen and back; Back = stop. If YouTube will not play it here, TizenTube does.
-const ty = { on:false, full:false, ok:false, t:0, d:0, q:'', id:'', to:0 };
-function ttTrailer(){
-  const it = tt.it; if (!it.trailer) return;
-  if (ty.on) { ty.full = !ty.full; ttYtDraw(); return; }
-  Object.assign(ty, { on:true, full:false, ok:false, t:0, d:0, q:'', id:it.trailer });
-  $('bkT').querySelector('.ph').insertAdjacentHTML('beforeend', `<iframe id="ttYt" allow="autoplay; encrypted-media" src="https://lion.home/yt.html?v=${encodeURIComponent(it.trailer)}"></iframe><div class="yb"><i></i></div><div class="yl"></div>`);
+
+// ---- a video on the photo: only on OK, never by itself. OK again = full screen and back; Back = stop. If YouTube will not play it here, TizenTube does.
+const ty = { on:false, full:false, ok:false, t:0, d:0, q:'', id:'', n:'', to:0, host:null, all:false };
+function ttYt(id, name, host){
+  if (!id || !host) return; ttYtStop();
+  Object.assign(ty, { on:true, full:false, ok:false, t:0, d:0, q:'', id, n:name || 'Video', host });
+  host.classList.add('yp');
+  host.insertAdjacentHTML('beforeend', `<iframe id="ttYt" allow="autoplay; encrypted-media" src="https://lion.home/yt.html?v=${encodeURIComponent(id)}"></iframe><div class="yb"><i></i></div><div class="yl"></div>`);
   clearTimeout(ty.to); ty.to = setTimeout(() => { if (ty.on && !ty.ok) ttYtFail('nothing after 12 s'); }, 12000);
-  A.log('trailer in the page: ' + it.trailer); ttYtDraw();
+  A.log('video in the page: ' + id); ttYtDraw();
 }
 function ttYtStop(){
   if (!ty.on) return; ty.on = false; ty.full = false; clearTimeout(ty.to);
-  const T = $('bkT'); if (T) { T.classList.remove('yfull'); T.querySelectorAll('#ttYt,.ph .yb,.ph .yl').forEach(x => x.remove()); }
+  const h = ty.host; ty.host = null; if (h) { h.classList.remove('yp', 'yfull'); h.querySelectorAll('#ttYt,.yb,.yl').forEach(x => x.remove()); }
+  const T = $('bkT'); if (T) T.classList.remove('yfull');
 }
-function ttYtFail(why){ A.log('trailer in the page failed: ' + why); const id = ty.id; ttYtStop(); if (tt.open && typeof A.openTrailer === 'function') { toast('Opening the trailer in TizenTube', 2500); A.openTrailer(id); ttDraw(); } }
+function ttYtFail(why){ A.log('video in the page failed: ' + why); const id = ty.id; ttYtStop(); if (tt.open && typeof A.openTrailer === 'function') { toast('Opening it in TizenTube', 2500); A.openTrailer(id); ttDraw(); } }
 addEventListener('message', e => {
   const d = e.data; if (!d || !d.lionYt || !ty.on || d.v !== ty.id) return;
   if (d.err != null) { ttYtFail('error ' + d.err); return; }
-  if (d.s === 1 && !ty.ok) { ty.ok = true; clearTimeout(ty.to); A.log('trailer playing in the page'); }
-  if (d.t != null) { ty.t = d.t; ty.d = d.d || 0; if (d.q && d.q !== ty.q) { ty.q = d.q; A.log('trailer quality ' + d.q); } }
-  if (d.end) { ttYtStop(); if (tt.open) ttDraw(); return; }
+  if (d.s === 1 && !ty.ok) { ty.ok = true; clearTimeout(ty.to); A.log('video playing in the page'); }
+  if (d.t != null) { ty.t = d.t; ty.d = d.d || 0; if (d.q && d.q !== ty.q) { ty.q = d.q; A.log('video quality ' + d.q); } }
+  if (d.end) {
+    const all = ty.all && tt.fl[tt.f] === 'vid' && !tt.deep.length, L = ttList('vid') || [], i = (tt.i.vid || 0) + 1;
+    ttYtStop();
+    if (all && i < L.length) { tt.i.vid = i; ttDraw(); ty.all = true; ttYt(L[i].k, L[i].n, $('bkT').querySelector('.fl.on .one')); return; }
+    if (tt.open) ttDraw(); return;
+  }
   ttYtDraw();
 });
 function ttYtDraw(){
-  const T = $('bkT'); if (!T) return; T.classList.toggle('yfull', ty.on && ty.full); if (!ty.on) return;
-  const b = T.querySelector('.ph .yb i'), l = T.querySelector('.ph .yl'), mm = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
+  const T = $('bkT'), h = ty.host; if (!T || !h) return;
+  h.classList.toggle('yfull', ty.on && ty.full); T.classList.toggle('yfull', ty.on && ty.full); if (!ty.on) return;
+  const b = h.querySelector('.yb i'), l = h.querySelector('.yl'), mm = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
   if (b) b.style.width = (ty.d ? Math.min(100, ty.t / ty.d * 100) : 0) + '%';
-  if (l) l.textContent = ty.ok ? `Trailer · ${mm(ty.t)}${ty.d ? ' of ' + mm(ty.d) : ''}` : 'Trailer · starting…';
-  const tr = T.querySelector('.tr'); tr.children[1].textContent = 'Playing'; tr.children[2].textContent = ty.full ? 'OK: back to the page' : 'OK: full screen'; tr.classList.add('pl');
+  if (l) l.textContent = ty.ok ? `${ty.n} · ${mm(ty.t)}${ty.d ? ' of ' + mm(ty.d) : ''} · ${ty.full ? 'OK: back to the page' : 'OK: full screen'}` : `${ty.n} · starting…`;
 }
 { const P = window.onPauseLauncher; window.onPauseLauncher = function(){ ttYtStop(); if (P) P(); }; }
-function ttPick(band, x){
-  if (!x) return; const it = tt.it;
-  if (band === TT_ED) { if (typeof A.openNuvioEp === 'function' && A.hasApp(NUVIO)) A.openNuvioEp(it.imdb, it.name, x.s, x.e, it.poster || '', it.background || '', it.logo || ''); else ttDo(tt.b[0]); return; }
-  if (band === TT_CA) return;
-  // more like this: its own page, from its IMDb id
-  tmdbGet(`${x.kind}/${x.tm}/external_ids`).then(e => {
-    if (!tt.open || !e.imdb_id) { if (!e.imdb_id) toast('Not on Nuvio’s list'); return; }
-    const n = { section:'more', imdb:e.imdb_id, type:x.kind === 'tv' ? 'series' : 'movie', name:x.n, background:x.img.replace('/w780/', '/w1280/'), releaseInfo:x.y, genres:[] };
-    cinemeta(n.type, n.imdb).then(m => { if (m) { n.poster = m.poster; n.logo = m.logo; n.description = m.description; n.imdbRating = m.imdbRating; n.genres = m.genres || m.genre || []; n.runtime = m.runtime; n.trailer = trailerOf(m); }
-      tt.stack.push({ it:tt.it, b:tt.b, sub:tt.sub }); ttShow(n, buttonsFor(n), (n.genres || []).slice(0, 2).join(', ')); });
-  }).catch(() => toast('Couldn’t look it up'));
-}
 
 // ---- into Blocks: Down on a film or series opens its page; the page takes the remote while it is open
 { const K = bkKey; bkKey = function(k){
@@ -222,6 +412,6 @@ function ttPick(band, x){
     K(k);
   }; }
 { const S = bkShow; bkShow = function(j){ S(j); if (tt.open && (!BLK || EC || zone !== 'hero')) { ttYtStop(); tt.open = false; tt.seq++; const T = $('bkT'); if (T) T.classList.remove('on'); } }; }
-setInterval(() => { if (tt.open) ttDraw(); }, 30000);
-// Home on the remote while the page is open (Lion in front): back to the start, the trailer stopped
-document.addEventListener('DOMContentLoaded', () => { const H = window.onHomePressed; window.onHomePressed = function(front){ if (front && tt.open) { tt.stack = []; ttClose(); } return H && H(front); }; });
+setInterval(() => { if (tt.open && !ty.on) ttDraw(); }, 30000);
+// Home on the remote while the page is open (Lion in front): back to the start, the video stopped
+document.addEventListener('DOMContentLoaded', () => { const H = window.onHomePressed; window.onHomePressed = function(front, was){ if ((front || was) && tt.open) { tt.deep = []; ttClose(); } return H && H(front, was); }; });

@@ -437,7 +437,8 @@ public class MainActivity extends Activity {
         String ar = intent == null ? null : intent.getStringExtra("autoReboot");
         if (ar != null) { AutoReboot.setOn(this, "on".equals(ar)); Log.i(TAG, "autoReboot " + ar); return; }
         // HOME pressed: in front = go back to the start; from another app (front false) = just come back as we were
-        js("window.onHomePressed && onHomePressed(" + front + ")");
+        boolean was = front || android.os.SystemClock.uptimeMillis() - pausedAt < 800;   // paused just now = by this Home press, so it was in front
+        js("window.onHomePressed && onHomePressed(" + front + "," + was + ")");
     }
 
     /** Writes the accessibility settings for VoiceHook through the TV's own adb. Always clears them first: after an

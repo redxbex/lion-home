@@ -240,7 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (same || (ver === updVer && Date.now() - bn.updAt < 3600e3)) return;
       updVer = ver; updFrom = from; bn.updAt = Date.now(); bnPush(bnMake('upd', { ver, from })); }; }
   { const O = window.onSettingsOffer; window.onSettingsOffer = function(from){ if (!BLK) return O(from); bnPush(bnMake('offer', { from })); }; }
-  { const H = window.onHomePressed; window.onHomePressed = function(front){ bnMissLeave(false); if (bn.foc) { bn.foc = false; } return H && H(front); }; }
+  { const H = window.onHomePressed; window.onHomePressed = function(...a){ bnMissLeave(false); if (bn.foc) { bn.foc = false; } return H && H(...a); }; }
   { const W = window.onWake; window.onWake = function(){ bn.neQuiet = Date.now() + 90e3; return W && W(); }; }
   setInterval(bnLoop, 250);
   setInterval(bnNeCheck, 10000);

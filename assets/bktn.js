@@ -24,7 +24,18 @@ function tnKinds(){
 // the pages that belong to Tonight: home, Your list and the football page
 const tnOn = () => BLK && !EC && (MD || TD || heroPkg === MYL || !heroPkg || heroPkg === NUVIO || Date.now() - tn.sw < 2000);
 function tnCur(){ if (MD || TD) return 'f'; if (heroPkg === MYL) return 'l'; const x = items[ntPeekI()]; return tnReal(x) ? tnGrp(x) : ''; }
+// changing kind: the page fades out, changes behind the fade, and fades in as soon as the new one is drawn (it used to cut at once); the grey panel stays and glides.
+// Football (or any other app's page) goes through dockFocus, which waits 350 ms before it draws: that starts at the key press, so the wait runs under the fade-out
 function tnGoKind(g){
+  const el = $('bk'); if (!el || isLite()) return tnGoKindNow(g);
+  const slow = g === 'f' || g === 'l' || MD || TD || (heroPkg && heroPkg !== NUVIO);
+  tn.kp = g; clearTimeout(tn.kt); clearTimeout(tn.ki); tn.kw = 0; tn.k0 = Date.now();
+  el.classList.add('kx');
+  const go = () => { tn.kp = null; tn.kw = bk.at || '-'; tnGoKindNow(g); tn.ki = setTimeout(tnKindIn, 1500); };   // 1500: in case nothing new is drawn
+  if (slow) go(); else tn.kt = setTimeout(go, 190);
+}
+function tnKindIn(){ clearTimeout(tn.ki); tn.kw = 0; const el = $('bk'); if (el) el.classList.remove('kx'); }
+function tnGoKindNow(g){
   tn.sw = Date.now();   // leaving the football page drops it at once, before home is back: not a moment for the apps column
   if (g === 'l' || g === 'f') { const k = apps.findIndex(a => g === 'l' ? a.pkg === MYL : isMdApp(a.pkg)); if (k >= 0) { ai = k; dockFocus(); } return; }
   const was = homeItems.findIndex(x => x.name === tn.last[g] && tnReal(x) && tnGrp(x) === g);   // back where you were in that kind
@@ -113,7 +124,7 @@ bkMenuKey = function(k){
     if ((k === 'right' || k === 'back') && mine) { tn.dock = false; tn.sw = Date.now(); return; }   // a Tonight page: one step back, to its kinds
     B_MK(k); if (k === 'right' || k === 'back') tn.dock = false; return;
   }
-  const K = tnKinds(), c = K.findIndex(x => x.g === tnCur());
+  const K = tnKinds(), c = K.findIndex(x => x.g === (tn.kp || tnCur()));   // kp: a kind still fading in
   if (k === 'up' || k === 'down') { const j = c < 0 ? 0 : c + (k === 'up' ? -1 : 1); if (j >= 0 && j < K.length && j !== c) tnGoKind(K[j].g); }
   else if (k === 'left' || k === 'back') { tn.dock = true; tn.from = { ai, kinds:true }; }
   else if (k === 'right' || k === 'ok') { zone = 'hero'; bk.b = 0; if (EC) ec.z = 'main'; }
@@ -121,7 +132,7 @@ bkMenuKey = function(k){
 };
 // ---- the black block gets the end time
 const B_SHOW = bkShow;
-bkShow = function(jump){ B_SHOW(jump); if (BLK && $('bk')) { tnEndDraw(); tnKeep(); } };
+bkShow = function(jump){ B_SHOW(jump); if (BLK && $('bk')) { tnEndDraw(); tnKeep(); if (tn.kw && bk.at !== tn.kw) { tn.kw = 0; clearTimeout(tn.ki); tn.ki = setTimeout(tnKindIn, Math.max(60, 200 - (Date.now() - tn.k0))); } } };   // the new kind is drawn: fade it in
 // where you are, so that coming back (from another kind, another app, a title page) lands there again
 function tnKeep(){
   if (EC || MD || TD) return; const x = items[ntPeekI()]; if (!tnReal(x)) return;
