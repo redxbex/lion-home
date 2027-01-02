@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lion Blocks screensaver</title>
+<style>
+  /* The Blocks screensaver ("Match day", mockups-v2/blocks/ss4a-poster.html, chosen 2 Jan 2027): a black-and-white photo of the followed team with the two
+     badges and the match's day in giant letters, and a column of blocks: the time (grey), the weather (black), the match (red). AmbientDream loads it
+     instead of ambient.html when the style is Blocks. Data: the launcher's cached matches (localStorage 'hl', pref favTeams, alertState for live scores),
+     the prayer city (weather from Open-Meteo, no key) and TheSportsDB's club photos (Amb.club). Nothing animates but one fade and a small move every
+     few minutes, so nothing burns in. */
+  @font-face { font-family:BkHost; src:url('fonts/HostGrotesk.ttf'); font-weight:300 800; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:#000; overflow:hidden; }
+  #stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px; overflow:hidden; background:#000; color:#fff; font-family:BkHost,sans-serif;
+    -webkit-font-smoothing:antialiased; transform-origin:center; transform:translate(-50%,-50%); }
+  #dr { position:absolute; inset:0; transition:transform 2s ease; }
+  .b { position:absolute; overflow:hidden; }
+  .g { background:#dedede; color:#0a0a0a; } .r { background:#d02005; color:#fff; } .k { background:#000; color:#fff; }
+  #ph { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover; object-position:50% 30%; filter:grayscale(1) contrast(1.1) brightness(.6);
+    opacity:0; transition:opacity 1.2s; }
+  #ph.on { opacity:1; }
+  /* the dim: diagonal, from the bottom left (the giant word, the line, the badges) to nothing at the top right; eased stops, so no edge shows */
+  #shd { position:absolute; left:0; top:0; width:1440px; height:1080px; background:linear-gradient(to top right,rgba(0,0,0,.86) 0%,rgba(0,0,0,.76) 18%,rgba(0,0,0,.58) 34%,rgba(0,0,0,.36) 50%,rgba(0,0,0,.17) 66%,rgba(0,0,0,.05) 80%,rgba(0,0,0,0) 90%); }
+  #lg { position:absolute; left:48px; top:44px; height:66px; }
+  .t0 { position:absolute; font-weight:800; letter-spacing:-.055em; line-height:.8; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .h1 { position:absolute; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
+  .lab { position:absolute; font-size:25px; font-weight:600; color:#9a9a9a; white-space:nowrap; }
+  .big { position:absolute; font-weight:800; letter-spacing:-.045em; line-height:.87; white-space:nowrap; }
+  .bdg { position:absolute; object-fit:contain; opacity:0; transition:opacity .6s; } .bdg.on { opacity:1; }   /* the clubs' own white badges */
+  .bdg.grey { filter:grayscale(1) contrast(1.15) brightness(1.08); }   /* a club with no white version: its badge in grey */
+  #vs { position:absolute; left:318px; top:402px; font-size:80px; font-weight:800; letter-spacing:-.04em; line-height:1; }
+  .bd-off #b1, .bd-off #b2, .bd-off #vs { display:none; }
+  /* weather: plain shapes, no icons */
+  .wx { position:absolute; display:block; color:#fff; }
+  .wx.moon { border-radius:50%; box-shadow:inset -.32em .02em 0 0 currentColor; transform:rotate(-24deg); }
+  .wx.sun { border-radius:50%; background:currentColor; }
+  .wx.cld { border-radius:999px; background:currentColor; height:.56em !important; margin-top:.22em; }
+  .wx.fog { background:repeating-linear-gradient(currentColor 0 18%,transparent 18% 41%); height:.7em !important; margin-top:.15em; }
+  .wx.rn { background:repeating-linear-gradient(90deg,currentColor 0 14%,transparent 14% 36%); transform:skewX(-16deg); }
+</style>
+</head>
+<body>
+<div id="stage"><div id="dr">
+  <img id="ph" alt="">
+  <div id="shd"></div>
+  <img id="lg" src="lion.png" alt="">
+  <img class="bdg" id="b1" style="left:52px;top:330px;width:230px;height:230px" alt=""><div id="vs">v</div><img class="bdg" id="b2" style="left:420px;top:330px;width:230px;height:230px" alt="">
+  <div class="lab" id="ln" style="left:52px;top:666px;font-size:30px;font-weight:700;color:#fff"></div>
+  <div class="big" id="gw" style="left:40px;top:720px;font-size:300px"></div>
+
+  <div class="b g" style="left:1440px;top:0;width:480px;height:420px">
+    <div class="t0" id="ck" style="left:38px;top:66px;font-size:160px"></div>
+    <div class="h1" id="wd" style="left:42px;top:236px;font-size:52px"></div>
+    <div class="lab" id="dt" style="left:44px;top:302px;font-size:27px;color:#6f6f6f"></div>
+    <div class="lab" id="pr" style="left:44px;bottom:36px;font-size:24px;color:#6f6f6f"></div>
+  </div>
+  <div class="b k" style="left:1440px;top:420px;width:480px;height:330px">
+    <div class="lab" id="cy" style="left:44px;top:38px;font-size:24px"></div>
+    <div class="t0" id="tp" style="left:36px;top:88px;font-size:150px"></div><i class="wx" id="gl"></i>
+    <div class="lab" id="cn" style="left:44px;top:236px;font-size:26px;color:#fff;font-weight:700"></div>
+    <div class="lab" id="w2" style="left:44px;top:276px;font-size:23px"></div>
+  </div>
+  <div class="b r" style="left:1440px;top:750px;width:480px;height:330px">
+    <div class="h1" id="rt" style="left:42px;top:44px;font-size:120px"></div>
+    <div class="lab" id="r1" style="left:44px;top:186px;font-size:27px;font-weight:700;color:#fff;max-width:400px;overflow:hidden;text-overflow:ellipsis"></div>
+    <div class="lab" id="r2" style="left:44px;top:230px;font-size:24px;color:#ffd9d1"></div>
+  </div>
+</div></div>
+<script src="espn-leagues.js"></script>
+<script>
+'use strict';
+const A = window.Amb || { getPref: () => '', log: m => console.log(m), prayer: () => '{}', club: () => {}, badge: () => {} };
+const $ = id => document.getElementById(id), pad = n => String(n).padStart(2, '0');
+const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch(e) { return d; } };
+const pref = (k, d) => { try { return JSON.parse(A.getPref(k) || '') || d; } catch(e) { return d; } };
+const put = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+function fit(){ const W = document.documentElement.clientWidth || innerWidth, H = document.documentElement.clientHeight || innerHeight;
+  $('stage').style.transform = `translate(-50%,-50%) scale(${Math.min(W / 1920, H / 1080)})`; }
+addEventListener('resize', fit); fit();
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const lday = t => { const x = new Date(t); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+const WD = t => new Date(t).toLocaleDateString('en-GB', { weekday:'long' });
+const DM = t => new Date(t).toLocaleDateString('en-GB', { day:'numeric', month:'long' });
+
+// ---- the giant word fits the photo: it shrinks, never wraps
+const ms = document.createElement('canvas').getContext('2d');
+function giant(w){
+  const e = $('gw'); if (e.dataset.w === w) return; e.dataset.w = w; e.textContent = w;
+  ms.font = '800 300px BkHost'; const k = ms.measureText(w).width * .955;   // letter-spacing -.045em
+  e.style.fontSize = Math.min(300, Math.floor(300 * 1340 / Math.max(1, k))) + 'px';
+}
+
+// ---- the time, the date, the next prayer
+let PR = {}; try { PR = JSON.parse(A.prayer() || '{}') || {}; } catch(e) {}
+function prayerLine(){
+  if (!PR.on || !PR.today) return '';
+  const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), N = PR.names || [];
+  for (let i = 0; i < 6; i++) if (i !== 1 && PR.today[i] > now) return `${N[i]} at ${pad(Math.floor(PR.today[i] / 60))}:${pad(PR.today[i] % 60)}`;
+  return PR.tomorrow ? `${N[0]} at ${pad(Math.floor(PR.tomorrow[0] / 60))}:${pad(PR.tomorrow[0] % 60)}` : '';
+}
+function tick(){
+  const now = Date.now(); put('ck', hm(now)); put('wd', WD(now)); put('dt', DM(now)); put('pr', prayerLine());
+}
+
+// ---- the weather (Open-Meteo, every 30 minutes, kept between screensavers)
+const WX_W = c => c === 0 ? null : c === 1 ? 'Mainly clear' : c === 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c === 45 || c === 48 ? 'Fog'
+  : c >= 51 && c <= 57 ? 'Drizzle' : c >= 61 && c <= 67 ? 'Rain' : c >= 71 && c <= 77 ? 'Snow' : c >= 80 && c <= 82 ? 'Showers' : c === 85 || c === 86 ? 'Snow showers' : c >= 95 ? 'Thunderstorm' : '';
+const wxWord = (c, day) => WX_W(c) === null ? (day ? 'Sunny' : 'Clear night') : WX_W(c);
+const wxKind = (c, day) => c <= 1 ? (day ? 'sun' : 'moon') : c <= 3 ? 'cld' : c === 45 || c === 48 ? 'fog' : 'rn';
+let WX = ls('bkWx', null);
+async function weather(){
+  if (!PR.lat) return;
+  if (WX && WX.lat === PR.lat && Date.now() - WX.at < 30 * 6e4) return;
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${PR.lat}&longitude=${PR.lon}&current=temperature_2m,weather_code,is_day`
+      + `&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`;
+    const j = await fetch(u).then(r => r.json()); if (!j || !j.current) return;
+    WX = { at:Date.now(), lat:PR.lat, j }; localStorage.setItem('bkWx', JSON.stringify(WX)); draw();
+  } catch(e) { A.log('bkss: weather ' + e); }
+}
+function wxAt(t){   // the hour of a time, in the forecast (local time)
+  const j = WX && WX.j, h = j && j.hourly; if (!h) return null; const d = new Date(t);
+  const k = `${lday(t)}T${pad(d.getHours())}:00`, i = h.time.indexOf(k); return i < 0 ? null : { t:h.temperature_2m[i], c:h.weather_code[i], day:h.is_day[i] };
+}
+function drawWx(m){
+  put('cy', PR.city || '');
+  const j = WX && WX.j; if (!j) { put('tp', ''); put('cn', ''); put('w2', ''); $('gl').className = 'wx'; return; }
+  const c = j.current, t = Math.round(c.temperature_2m) + '°', g = $('gl'), k = wxKind(c.weather_code, c.is_day);
+  put('tp', t); put('cn', wxWord(c.weather_code, c.is_day) + (PR.city ? '' : ''));
+  ms.font = '800 150px BkHost'; const w = ms.measureText(t).width * .945, S = k === 'moon' || k === 'sun' ? 50 : 56;
+  g.className = 'wx ' + k; Object.assign(g.style, { left:Math.round(36 + w + 30) + 'px', top:'100px', width:S + 'px', height:S + 'px', fontSize:S + 'px' });
+  const at = m && m.kind === 'next' && m.t - Date.now() < 48 * 36e5 ? wxAt(m.t) : null;
+  if (at) { const word = at.c <= 1 ? (at.day ? 'sunny' : 'clear') : wxWord(at.c, at.day).toLowerCase(); put('w2', `${Math.round(at.t)}° and ${word} at kick-off`); }
+  else if (j.daily) put('w2', `Today ${Math.round(j.daily.temperature_2m_max[0])}° · ${Math.round(j.daily.temperature_2m_min[0])}°`);
+}
+
+// ---- the match: a followed team's, live, just finished or next (the launcher's rules, as on the old screensaver)
+const HL_LIVE = new Set(['First half','Second half','Half time','Extra time','Break time','Penalties','In progress']);
+const HL_DONE = /^(Finished|Awarded)/, HL_OFF = /Postponed|Cancelled|Suspended|Abandoned|To be announced/;
+const HL_WOMEN = /\b(women|womens|woman|ladies|femenin\w*|f[eé]minin\w*|feminine|frauen|damen|wfc|wsl|liga f|nwsl)\b/i;
+const adult = m => !!(m && m.homeTeam && m.awayTeam && m.league) && !HL_WOMEN.test(`${m.homeTeam.name} ${m.awayTeam.name} ${m.league.name}`);
+function match(){
+  const fav = pref('favTeams', []); if (!Array.isArray(fav) || !fav.length) return null;
+  const isFav = t => !!t && fav.some(f => f.id === t.id || String(f.name).toLowerCase() === String(t.name).toLowerCase());
+  const hs = ls('hl', {}), st = pref('alertState', {}), now = Date.now(); let best = null, rank = 9;
+  for (const m of Object.values(hs.m || {})) {
+    if (!adult(m) || !(isFav(m.homeTeam) || isFav(m.awayTeam))) continue;
+    const t = Date.parse(m.date), s = st[String(m.id)] || {}, ours = Math.max((hs.day || {})[m.league.id + '|' + lday(t)] || 0, (hs.sync || {})[m.league.id] || 0);
+    let desc = m.state.description, score = m.state.score && m.state.score.current, clock = m.state.clock;
+    if (s.polled && s.polled > ours) { if (s.desc) desc = s.desc; if (s.sc) score = s.sc; clock = s.clock; }
+    if (HL_OFF.test(desc)) continue;
+    let kind = null, r = 9;
+    if (HL_LIVE.has(desc) || (desc === 'Not started' && now >= t && now < t + 130 * 6e4)) { kind = 'live'; r = 0; }
+    else if (HL_DONE.test(desc) && now - t < 195 * 6e4) { kind = 'ft'; r = 1; }
+    else if (desc === 'Not started' && t > now && t - now < 14 * 864e5) { kind = 'next'; r = 2; }
+    if (!kind || r > rank || (r === rank && best && (kind === 'next' ? t > best.t : t < best.t))) continue;
+    best = { m, kind, desc, score, clock, t, fav:isFav(m.homeTeam) ? m.homeTeam : m.awayTeam }; rank = r;
+  }
+  return best;
+}
+// the names as people say them (the red block and the line on the photo are short)
+const SHORT = { 'Manchester United':'Man United', 'Manchester City':'Man City', 'Brighton & Hove Albion':'Brighton', 'Wolverhampton Wanderers':'Wolves', 'Tottenham Hotspur':'Tottenham',
+  'Newcastle United':'Newcastle', 'West Ham United':'West Ham', 'Nottingham Forest':"Nott'm Forest", 'AFC Bournemouth':'Bournemouth', 'Leeds United':'Leeds', 'Leicester City':'Leicester',
+  'Sheffield United':'Sheffield Utd', 'Paris Saint-Germain':'PSG', 'Internazionale':'Inter', 'Borussia Dortmund':'Dortmund', 'Bayer Leverkusen':'Leverkusen', 'Atlético Madrid':'Atlético' };
+const sn = n => SHORT[n] || String(n || '').replace(/^(AFC|FC|CF|SC|AC)\s+|\s+(FC|CF|SC|AFC)$/g, '');
+// a badge: the club's own white version (football-logos.cc, found on the Android side); none there -> ESPN's badge in grey
+const WB = {}; let wbSeq = 0;
+window.onBadge = (cb, u) => { const k = WB['?' + cb]; if (!k) return; delete WB['?' + cb]; WB[k] = u || '-'; draw(); };
+function whiteOf(t, lg){
+  const k = t.name; if (WB[k] !== undefined) return WB[k];
+  WB[k] = ''; const cb = 'b' + (++wbSeq); WB['?' + cb] = k;
+  try { A.badge(t.name, lg, cb); } catch(e) { WB[k] = '-'; } return WB[k];
+}
+function badge(id, t, lg){
+  const w = whiteOf(t, lg), b = $(id); if (w === '') { if (b.dataset.t !== t.name) { b.dataset.t = t.name; b.dataset.u = ''; b.classList.remove('on'); } return; }   // still asking
+  const u = w === '-' ? big(t.logo) : w; b.dataset.t = t.name; if (b.dataset.u === u) return; b.dataset.u = u;
+  b.classList.remove('on'); b.classList.toggle('grey', w === '-'); b.onload = () => { if (b.dataset.u === u) b.classList.add('on'); }; b.src = u;
+}
+const big = u => String(u || '').replace(/&w=\d+&h=\d+/, '&w=500&h=500');
+const inH = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d >= 2 ? `In ${d} days` : h >= 1 ? `In ${h} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `In ${m} min`; };
+
+// ---- the photo: the team's (TheSportsDB), else a title of the launcher's own (Continue Watching / Nuvio)
+const CLUB = {}; let clubCb = 0;
+window.onClub = (cb, u) => { const k = CLUB['?' + cb]; if (!k) return; delete CLUB['?' + cb]; CLUB[k] = u || ''; draw(); };
+function clubOf(team, seed){
+  const k = team.id + '|' + seed; if (CLUB[k] !== undefined) return CLUB[k];
+  CLUB[k] = ''; const cb = 'c' + (++clubCb); CLUB['?' + cb] = k; try { A.club(team.name, String(team.id || ''), seed, cb); } catch(e) {} return '';
+}
+function heroPhoto(){ const h = ls('hero', []).filter(x => x && x.background); return h.length ? h[Math.floor(Date.now() / 36e5) % h.length].background : ''; }
+const BAD = new Set();   // photos that would not load: the next one in line instead
+function photo(...L){
+  const u = L.find(x => x && !BAD.has(x)) || '', p = $('ph'); if (p.dataset.u === u) return; p.dataset.u = u; p.classList.remove('on');
+  if (!u) { p.removeAttribute('src'); return; }
+  p.onload = () => { if (p.dataset.u === u) p.classList.add('on'); }; p.onerror = () => { BAD.add(u); if (p.dataset.u === u) photo(...L); }; p.src = u;
+}
+
+function draw(){
+  tick();
+  const x = match(), now = Date.now();
+  $('dr').classList.toggle('bd-off', !x);
+  if (x) {
+    const m = x.m, H = m.homeTeam, W = m.awayTeam, today = lday(x.t) === lday(now), tom = lday(x.t) === lday(now + 864e5);
+    const lg = ((window.ES_LG || {})[m.league.eid] || [])[0] || ''; badge('b1', H, lg); badge('b2', W, lg);
+    put('ln', `${sn(H.name)} v ${sn(W.name)} · ${m.league.name}`); put('r1', `${sn(H.name)} v ${sn(W.name)}`);
+    if (x.kind === 'next') {
+      giant(today ? 'Match day' : tom ? 'Tomorrow' : x.t - now < 6 * 864e5 ? WD(x.t) : DM(x.t));
+      put('rt', hm(x.t)); put('r2', today ? inH(x.t - now) : tom ? 'Tomorrow · ' + inH(x.t - now).toLowerCase() : `${WD(x.t)} ${DM(x.t)}`);
+    } else {
+      const [a, b] = String(x.score || '0-0').split('-').map(s => s.trim());
+      giant(x.kind === 'ft' ? 'Full time' : x.desc === 'Half time' ? 'Half time' : 'Live');
+      put('rt', `${a || 0} – ${b || 0}`); put('r2', x.kind === 'ft' ? 'Full time' : x.desc === 'Half time' ? 'Half time' : x.clock ? x.clock + '’' : 'Live');
+    }
+    const seed = Math.abs([...String(m.id)].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7));
+    photo(clubOf(x.fav, seed), heroPhoto());
+  } else {
+    giant(PR.city || WD(now)); put('ln', ''); photo(heroPhoto());
+    const p = prayerLine(); put('rt', p ? p.replace(/^.* at /, '') : hm(now)); put('r1', p ? p.replace(/ at .*$/, '') : ''); put('r2', p ? 'The next prayer' : '');
+  }
+  drawWx(x);
+}
+
+// ---- a small move every four minutes, so nothing stays on the same pixels
+const DRIFT = [[0, 0], [-10, -6], [8, -10], [-6, 8], [10, 6]]; let di = 0;
+setInterval(() => { di = (di + 1) % DRIFT.length; $('dr').style.transform = `translate(${DRIFT[di][0]}px,${DRIFT[di][1]}px)`; }, 240000);
+
+draw(); weather();
+setInterval(tick, 5000); setInterval(draw, 60000); setInterval(weather, 5 * 6e4);
+document.fonts && document.fonts.ready.then(() => { $('gw').dataset.w = ''; draw(); });
+</script>
+</body>
+</html>

@@ -163,7 +163,7 @@ final class Night {
 
     // ---------------------------------------------------------------- a club's photograph
     private long lastDb;
-    private synchronized String clubPhoto(String name, String espn, int seed) throws Exception {
+    synchronized String clubPhoto(String name, String espn, int seed) throws Exception {   // also the Blocks screensaver (AmbientDream)
         String id = espn.replaceAll("\\D", ""), key = id.isEmpty() ? Eclipse.norm(name) : "e" + id;
         if (key.isEmpty()) return "";
         File f = new File(dir(), "club-" + Integer.toHexString(key.hashCode()) + ".json"); JSONArray a = null;

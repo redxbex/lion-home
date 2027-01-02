@@ -3680,7 +3680,7 @@ function openAmbMenu(){
     : [['Turn on and show it now', () => { toast('Asking the TV…', 4000); A.setAmbient(true, true); }],
        ['Turn on', () => { toast('Asking the TV…', 4000); A.setAmbient(true, false); }], ['Not now', () => {}]];
   mn.open = true; mn.sub = true; mn.i = 0;
-  mn.subText = (on ? 'On. ' : '') + 'When the TV is idle, a slow wall of your posters with a clock and your teams\' live score. Any button wakes it. It starts after the screensaver delay set in the TV\'s Settings.';
+  mn.subText = (on ? 'On. ' : '') + (BLK ? 'When the TV is idle, your team\'s next match, the weather and the time, in blocks. Club badges from football-logos.cc.' : 'When the TV is idle, a slow wall of your posters with a clock and your teams\' live score.') + ' Any button wakes it. It starts after the screensaver delay set in the TV\'s Settings.';
   $('mnT').textContent = 'Ambient screen'; $('menu').classList.add('show'); renderMenu();
 }
 // ---------- remote mic button: Google's voice panel over Lion Home -> our search (VoiceHook accessibility service)
@@ -3927,7 +3927,7 @@ function lsExtrasRows(){
     { t:'Ask Lion', s:'“Something funny under 90 minutes”. Needs a free Google key', tg:x.ai, act:() => { x.ai = !x.ai; } },
     { t:'Music screen', s:'Cover art and lyrics when you cast a song to the TV', tg:x.music, act:() => { x.music = !x.music; } },
   ];
-  if (CAN_AMB) r.push({ t:'Screensaver', s:'A slow wall of your posters when the TV is idle', tg:x.amb, act:() => { x.amb = !x.amb; } });
+  if (CAN_AMB) r.push({ t:'Screensaver', s:BLK ? 'Match day, the weather and the time when the TV is idle' : 'A slow wall of your posters when the TV is idle', tg:x.amb, act:() => { x.amb = !x.amb; } });
   return r;
 }
 function lsCityRow(){
@@ -4067,8 +4067,8 @@ function lsSecDef(id){
     if (COVER) rows.push({ t:'Music screen look', s:'Cover, or a record sleeve with a turning record', v:(A.getPref('npLook') === 'sleeve' ? 'Record sleeve' : 'Cover') + '  ›', act:() => A.setPref('npLook', A.getPref('npLook') === 'sleeve' ? '' : 'sleeve') });
     if (CAN_AMB) {
       const on = A.ambientOn();
-      rows.push({ t:'Screensaver', s:'A slow wall of your posters, a clock and your teams’ score when the TV is idle', tg:on, act:() => { toast('Asking the TV…', 4000); A.setAmbient(!on, false); } });
-      if (on) rows.push({ t:'Show the screensaver now', s:'Any button wakes it', v:'›', act:() => A.showAmbient() });
+      rows.push({ t:'Screensaver', s:BLK ? 'Match day, the weather and the time, in blocks, when the TV is idle' : 'A slow wall of your posters, a clock and your teams’ score when the TV is idle', tg:on, act:() => { toast('Asking the TV…', 4000); A.setAmbient(!on, false); } });
+      if (on) rows.push({ t:'Show the screensaver now', s:BLK ? 'Any button wakes it · Club badges from football-logos.cc' : 'Any button wakes it', v:'›', act:() => A.showAmbient() });
     }
     return lsD({ kick:'Music & screensaver', title:'Music and the idle screen', chip:!np ? null : lis ? ['ok', 'Music screen is listening'] : ['warn', 'The music screen needs one “Allow”'], rows });
   }
