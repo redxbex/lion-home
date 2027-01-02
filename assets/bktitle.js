@@ -21,8 +21,9 @@ const ttFS = n => n === 1 ? '1 film or series' : `${n} films and series`;
 const ttInit = n => String(n || '').split(' ').map(x => x[0] || '').join('').slice(0, 2);
 
 // ---- what is known about the title
+const ttLead = it => { const id = artTT(it); if (!id) return ''; let j = (ART.mem[id] || {}).j; if (!j) try { j = JSON.parse(localStorage.getItem('art1:' + id) || 'null'); } catch(e) {} return j && (j.b || [])[0] ? artUrl(j.b[0][0], 'w1280') : ''; };   // the title page's picture, if TMDB's answer is kept already: opened on it, no swap
 async function ttLoad(it){
-  const series = it.type === 'series', d = { img:it.background || '', cast:[], more:[], eps:[], vids:[], revs:[], crew:[], run:tnMin(it.runtime), year:String(it.releaseInfo || '').replace(/[–-]$/, ''), genres:it.genres || [], rating:it.imdbRating || '' };
+  const series = it.type === 'series', d = { img:ttLead(it) || it.background || '', cast:[], more:[], eps:[], vids:[], revs:[], crew:[], run:tnMin(it.runtime), year:String(it.releaseInfo || '').replace(/[–-]$/, ''), genres:it.genres || [], rating:it.imdbRating || '' };
   const m = it.imdb ? await cinemeta(series ? 'series' : 'movie', it.imdb).catch(() => null) : null;
   if (m) {
     d.run = d.run || tnMin(m.runtime); d.year = d.year || String(m.releaseInfo || m.year || ''); if (!d.genres.length) d.genres = m.genres || m.genre || []; d.rating = d.rating || m.imdbRating || '';
@@ -133,7 +134,12 @@ function ttDraw(){
     if (!el) { el = document.createElement('div'); el.className = 'fl'; el.dataset.j = j; el.style.top = j * 1080 + 'px'; W.appendChild(el); }
     if (ty.on && ty.host && el.contains(ty.host)) continue;
     const k = tt.fl[j], h = TT_F[k](j);
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; ttImgs(el); }
+    if (el.dataset.h !== h) {
+      const had = new Set([...el.querySelectorAll('img.ld')].map(i => i.src));   // pictures on screen already: they stay, not faded in again
+      el.dataset.h = h; el.innerHTML = h;
+      el.querySelectorAll('img').forEach(i => { if (had.has(i.src)) { i.style.transition = 'none'; i.classList.add('ld'); } });
+      ttImgs(el);
+    }
     el.classList.toggle('on', j === tt.f && !tt.deep.length);
   }
   [...W.children].forEach(el => { if (+el.dataset.j >= tt.fl.length) el.remove(); });
@@ -145,8 +151,9 @@ function ttDraw(){
 // and no photo goes murky. The brightness comes from a small copy asked for on its own (CORS), so a picture from a host without CORS still shows, at .52.
 const ttLum = {};   // address -> mean brightness 0..1, -1 (could not be read), or the pictures waiting for it
 const ttTb = m => Math.max(.45, Math.min(.78, Math.pow(.18 / Math.max(.05, m), .7))).toFixed(2);   // .18: the mean Home's close-ups show at
-function ttDim(im){
-  const u = im.src, put = x => { const m = ttLum[u]; if (m >= 0 && x.src === u) x.style.setProperty('--tb', ttTb(m)); };
+function ttDim(im, done){
+  const u = im.src, put = x => { const m = ttLum[u]; if (m >= 0 && x.src === u) x.style.setProperty('--tb', ttTb(m)); if (x.ttDone) { x.ttDone(); x.ttDone = null; } };
+  im.ttDone = done; if (done) setTimeout(() => put(im), 500);
   const k = ttLum[u]; if (typeof k === 'number') { put(im); return; } if (k) { k.push(im); return; }
   const w = ttLum[u] = [im], p = new Image(); p.crossOrigin = 'anonymous';
   p.onload = () => { try {
@@ -154,12 +161,12 @@ function ttDim(im){
     const d = x.getImageData(0, 0, 48, 27).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
     ttLum[u] = t / (d.length / 4) / 255;
   } catch(e) { ttLum[u] = -1; } w.forEach(put); };
-  p.onerror = () => { ttLum[u] = -1; };   // a host without CORS: the picture stays at .52
+  p.onerror = () => { ttLum[u] = -1; w.forEach(put); };   // a host without CORS: the picture stays at .52
   p.src = u.replace(/(image\.tmdb\.org\/t\/p\/)[^/]+\//, '$1w300/').replace(/\/(maxres|hq)default\.jpg$/, '/mqdefault.jpg');
 }
 function ttImgs(root){
   root.querySelectorAll('img').forEach(im => {
-    const on = () => { if (/\/maxresdefault\.jpg$/.test(im.src) && im.naturalWidth <= 120) { im.src = im.src.replace('maxresdefault', 'hqdefault'); im.classList.add('hq'); return; } im.classList.add('ld'); if (im.classList.contains('f')) ttDim(im); };   // hq: 4:3 with bars, scaled past them
+    const on = () => { if (/\/maxresdefault\.jpg$/.test(im.src) && im.naturalWidth <= 120) { im.src = im.src.replace('maxresdefault', 'hqdefault'); im.classList.add('hq'); return; } if (im.classList.contains('f')) { const hold = $('stage').classList.contains('bkd') && !im.classList.contains('ld'); ttDim(im, hold ? () => im.classList.add('ld') : null); if (hold) return; } im.classList.add('ld'); };   // Blocks dark: it fades in once its dimming is known   // hq: 4:3 with bars, scaled past them
     im.addEventListener('load', on); if (im.complete && im.naturalWidth) on();   // the listener stays: a swapped picture fades in too
   });
 }
@@ -171,7 +178,7 @@ const TT_RH = 132;   // a row in the grey panel: the big word and the small line
 const ttRowsH = (A, r, top) => A.map((a, n) => `<div class="oa${n === r ? ' f' : ''}" style="top:${top + n * TT_RH}px"><b>${ttE(a[0])}</b><em>${ttE(a[1] || '')}</em></div>`).join('');
 // the door: the floor below's name at the foot of the photo, cut by the screen's edge
 function ttDoor(j){
-  const nx = tt.fl[j + 1]; if (!nx) return `<div class="dl">↑ Back up</div>`;
+  const nx = tt.fl[j + 1]; if (!nx) return tt.d ? `<div class="dl">↑ Back up</div>` : '';
   const w = TT_N[nx], f = Math.floor(Math.min(290, 1190 / Math.max(.5, bkW(w, 800))));
   return `<div class="dl" style="bottom:${Math.round(f * .65)}px">↓ ${ttE(ttCount(nx))}</div><div class="dr" style="font-size:${f}px;bottom:${-Math.round(f * .22)}px">${ttE(w)}</div>`;
 }
@@ -211,7 +218,7 @@ const TT_F = {
     return ttGp(`<div class="tn rise" style="font-size:${fs}px">${L.l.map(x => `<bdi>${ttE(x)}</bdi>`).join('<br>')}</div>
       <div class="tf" style="top:${ft}px">${F.map((x, i) => `<p${i === 2 ? ' class="l"' : ''}>${ttE(x)}</p>`).join('') || (tt.d ? '' : '<p class="l">One moment…</p>')}</div>
       ${ttRowsH(R.slice(0, n), r, top)}${foot}`)
-      + `<div class="tp one">${ttImg(d.img || it.background, 'f bw', 'object-position:50% 30%')}<i class="shd b"></i>${ttDoor(j)}</div>`;
+      + `<div class="tp one">${ttImg(d.img || ttLead(it) || it.background, 'f bw', 'object-position:50% 30%')}<i class="shd b"></i>${ttDoor(j)}</div>`;
   },
   eps(j){
     const it = tt.it, d = tt.d, i = Math.min(tt.i.eps || 0, d.eps.length - 1), x = d.eps[i], E = d.eps.filter(y => y.s === x.s), se = it.se;
@@ -284,7 +291,12 @@ function ttDrawDeep(){
     if (!el || el.classList.contains('out')) { el = document.createElement('div'); el.className = 'dp'; el.style.transform = 'translateX(1920px)'; D.insertBefore(el, D.children[n] || null); el.offsetWidth; }
     if (ty.on && ty.host && el.contains(ty.host)) return;
     const h = x.k === 'person' ? ttPersonH(x) : ttEndH(x);
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; ttImgs(el); }
+    if (el.dataset.h !== h) {
+      const had = new Set([...el.querySelectorAll('img.ld')].map(i => i.src));   // pictures on screen already: they stay, not faded in again
+      el.dataset.h = h; el.innerHTML = h;
+      el.querySelectorAll('img').forEach(i => { if (had.has(i.src)) { i.style.transition = 'none'; i.classList.add('ld'); } });
+      ttImgs(el);
+    }
     el.classList.toggle('on', n === tt.deep.length - 1); el.classList.toggle('bk', n < tt.deep.length - 1);
     el.style.transform = n < tt.deep.length - 1 ? 'translateX(-240px)' : 'none';
   });
@@ -391,11 +403,39 @@ function ttYt(id, name, host){
   host.classList.add('yp');
   host.insertAdjacentHTML('beforeend', `<iframe id="ttYt" allow="autoplay; encrypted-media" src="https://lion.home/yt.html?v=${encodeURIComponent(id)}"></iframe><div class="yb"><i></i></div><div class="yl"></div>`);
   clearTimeout(ty.to); ty.to = setTimeout(() => { if (ty.on && !ty.ok) ttYtFail('nothing after 12 s'); }, 12000);
-  A.log('video in the page: ' + id); ttYtDraw();
+  A.log('video in the page: ' + id); ttYtFit(id, host); ttYtDraw();
+}
+// the trailer's own picture, without black bars, fills the photo: YouTube keeps three frames from inside each video (maxres1-3, 16:9, readable: CORS);
+// the bars they show are measured (the thinnest seen, as a dark scene is not a bar), and the player is sized and placed so that picture covers the block,
+// at its true shape. No frames (older videos): 1.25 times the block, which hides the bars of most films (blocks.css).
+const ttBars = {};
+function ttYtFit(id, host){
+  const put = b => { if (!b || ty.id !== id || ty.host !== host) return;
+    const fx = b[2] - b[0], fy = b[3] - b[1], a = fx * 16 / (fy * 9), f = host.querySelector('#ttYt'); if (!f) return;   // a: the picture's shape
+    const fit = (W, H, x0, v) => { const cw = a > W / H ? H * a : W, ch = cw / a, Fw = cw / fx;   // the player's size and place for that picture to cover W x H
+      f.style.setProperty(`--${v}w`, Math.round(Fw) + 'px'); f.style.setProperty(`--${v}h`, Math.round(Fw * 9 / 16) + 'px');
+      f.style.setProperty(`--${v}l`, Math.round(x0 + (W - cw) / 2 - b[0] * Fw) + 'px'); f.style.setProperty(`--${v}t`, Math.round((H - ch) / 2 - b[1] * Fw * 9 / 16) + 'px'); };
+    fit(host.clientWidth || 1260, host.clientHeight || 1080, 0, 'y'); fit(1920, 1080, -660, 'z');   // on the photo; full screen
+    A.log('video picture ' + a.toFixed(2) + ':1, bars ' + b.map(x => x.toFixed(3)).join(' ')); };
+  if (ttBars[id]) { put(ttBars[id]); return; }
+  const one = n => new Promise(res => { const p = new Image(); p.crossOrigin = 'anonymous';
+    p.onload = () => { try {
+      if (p.naturalWidth < 400) return res(null);
+      const w = 160, h = 90, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(p, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data, L = (i) => .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
+      const row = y => { let m = 0; for (let i = 0; i < w; i++) m = Math.max(m, L((y * w + i) * 4)); return m; }, col = xx => { let m = 0; for (let j = 0; j < h; j++) m = Math.max(m, L((j * w + xx) * 4)); return m; };
+      let t = 0, b = h, l = 0, r = w; while (t < h / 2 && row(t) < 30) t++; while (b > h / 2 && row(b - 1) < 30) b--; while (l < w / 2 && col(l) < 30) l++; while (r > w / 2 && col(r - 1) < 30) r--;
+      res(t >= h / 2 - 1 || l >= w / 2 - 1 ? null : [l / w, t / h, r / w, b / h]);   // a frame dark all over tells nothing
+    } catch(e) { res(null); } };
+    p.onerror = () => res(null); p.src = `https://i.ytimg.com/vi/${id}/maxres${n}.jpg`; });
+  Promise.all([1, 2, 3].map(one)).then(R => { R = R.filter(Boolean); if (!R.length) return;
+    const b = [Math.min(...R.map(q => q[0])), Math.min(...R.map(q => q[1])), Math.max(...R.map(q => q[2])), Math.max(...R.map(q => q[3]))];
+    const e = .012; b[0] = b[0] < e ? 0 : b[0] + .006; b[1] = b[1] < e ? 0 : b[1] + .006; b[2] = b[2] > 1 - e ? 1 : b[2] - .006; b[3] = b[3] > 1 - e ? 1 : b[3] - .006;   // a hair inside a bar's soft edge
+    if (b[2] - b[0] < .5 || b[3] - b[1] < .4) return; ttBars[id] = b; put(b); });
 }
 function ttYtStop(){
   if (!ty.on) return; ty.on = false; ty.full = false; clearTimeout(ty.to);
-  const h = ty.host; ty.host = null; if (h) { h.classList.remove('yp', 'yfull'); h.querySelectorAll('#ttYt,.yb,.yl').forEach(x => x.remove()); }
+  const h = ty.host; ty.host = null; if (h) { h.classList.remove('yp', 'yok', 'yfull'); h.querySelectorAll('#ttYt,.yb,.yl').forEach(x => x.remove()); }
   const T = $('bkT'); if (T) T.classList.remove('yfull');
 }
 function ttYtFail(why){ A.log('video in the page failed: ' + why); const id = ty.id; ttYtStop(); if (tt.open && typeof A.openTrailer === 'function') { toast('Opening it in TizenTube', 2500); A.openTrailer(id); ttDraw(); } }
@@ -414,7 +454,7 @@ addEventListener('message', e => {
 });
 function ttYtDraw(){
   const T = $('bkT'), h = ty.host; if (!T || !h) return;
-  h.classList.toggle('yfull', ty.on && ty.full); T.classList.toggle('yfull', ty.on && ty.full); if (!ty.on) return;
+  h.classList.toggle('yok', ty.on && ty.ok); h.classList.toggle('yfull', ty.on && ty.full); T.classList.toggle('yfull', ty.on && ty.full); if (!ty.on) return;
   const b = h.querySelector('.yb i'), l = h.querySelector('.yl'), mm = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
   if (b) b.style.width = (ty.d ? Math.min(100, ty.t / ty.d * 100) : 0) + '%';
   if (l) l.textContent = ty.ok ? `${ty.n} · ${mm(ty.t)}${ty.d ? ' of ' + mm(ty.d) : ''} · ${ty.full ? 'OK: back to the page' : 'OK: full screen'}` : `${ty.n} · starting…`;

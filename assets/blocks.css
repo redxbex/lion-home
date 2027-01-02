@@ -116,13 +116,15 @@
 #bkT .trb i.pl{position:absolute;left:40px;top:50px;width:0;height:0;border-left:30px solid #fff;border-top:18px solid transparent;border-bottom:18px solid transparent}
 #bkT .trb b{position:absolute;left:40px;top:110px;font-size:54px;font-weight:800;letter-spacing:-.04em;line-height:1} #bkT .trb span{position:absolute;left:42px;bottom:34px;font-size:25px;font-weight:600;color:#9a9a9a}
 #bkT .trb.on{background:#d02005} #bkT .trb.on span{color:#fff}
-/* a video on the photo: 16:9 across its width; OK = full screen */
-#bkT .one.yp img.f{opacity:.18} #bkT .one.yp .ot{display:none} #bkT img.hq{transform:scale(1.34)}
-#bkT .one #ttYt{position:absolute;left:0;top:185px;width:1260px;height:709px;border:0;background:#000;z-index:3} #bkT .one.end #ttYt{top:35px}
-#bkT .one .yb{position:absolute;left:0;right:0;top:894px;height:10px;z-index:4;background:rgba(255,255,255,.18)} #bkT .one.end .yb{top:744px} #bkT .one .yb i{display:block;width:0;height:100%;background:#d02005}
-#bkT .one .yl{position:absolute;left:0;top:0;z-index:4;padding:16px 24px;background:#000;font-size:24px;font-weight:700;white-space:nowrap}
-#bkT .one.yfull{overflow:visible;z-index:10} #bkT .one.yfull #ttYt{left:-660px;top:0;width:1920px;height:1080px} #bkT .one.yfull .yb{top:1070px;left:-660px} #bkT .one.yfull .dl,#bkT .one.yfull .dr,#bkT .one.yfull .ot{display:none}
-#bkT .one.yfull .yl{left:-660px}
+/* a video on the photo: it becomes the picture, edge to edge (16:9 cut to the block, as the photo is), the photo fading out as it starts playing;
+   no frame, no band: the name and a thin line of progress at the foot, the door's words away while it plays. OK = full screen */
+#bkT .one.yp .ot,#bkT .one.yp .dl,#bkT .one.yp .dr{display:none} #bkT img.hq{transform:scale(1.34)}
+#bkT .one.yp img.f{transition:opacity .8s} #bkT .one.yp.yok img.f{opacity:0} #bkT .one.yp .shd{transition:opacity .8s} #bkT .one.yp.yok .shd{opacity:0}
+#bkT .one #ttYt{position:absolute;left:var(--yl,-570px);top:var(--yt,-135px);width:var(--yw,2400px);height:var(--yh,1350px);border:0;background:#000;z-index:3;opacity:0;transition:opacity .8s} #bkT .one.end #ttYt{left:var(--yl,-237px);top:var(--yt,-97px);width:var(--yw,1734px);height:var(--yh,975px)}   /* --y*: bktitle.js ttYtFit, the video's own picture without bars covering the block; else 1.25 times the block */
+#bkT .one.yok #ttYt{opacity:1}
+#bkT .one .yb{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:4;background:rgba(255,255,255,.16)} #bkT .one .yb i{display:block;width:0;height:100%;background:#d02005;transition:width .5s linear}
+#bkT .one .yl{position:absolute;left:50px;bottom:40px;z-index:4;font-size:26px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 24px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.6)}
+#bkT .one.yfull{overflow:visible;z-index:10} #bkT .one.yfull #ttYt,#bkT .one.end.yfull #ttYt{left:var(--zl,-660px);top:var(--zt,0px);width:var(--zw,1920px);height:var(--zh,1080px)} #bkT .one.yfull .yb{left:-660px} #bkT .one.yfull .yl{left:-610px}
 /* what arrives: the giant words rise a little after the page lands */
 #bkT .fl.on .rise,#bkT .dp.on .rise{animation:ttRise .7s .2s both cubic-bezier(.2,.7,.2,1)}
 @keyframes ttRise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}

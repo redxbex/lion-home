@@ -38,7 +38,7 @@
 #stage.cat.ctd.blk.bkd #bkT .cr b{color:#505050} #stage.cat.ctd.blk.bkd #bkT .cr em{color:#707070}
 /* the chosen one stays red */
 #stage.cat.ctd.blk.bkd #bkT :is(.pt.f .c,.st.f .c,.cr.f,.oa.f,.trb.on){background:#d02005} #stage.cat.ctd.blk.bkd #bkT .cr.f b{color:#fff} #stage.cat.ctd.blk.bkd #bkT .cr.f em{color:#ffd9d1}
-#stage.cat.ctd.blk.bkd #bkT .one .yl,#stage.cat.ctd.blk.bkd #bkT .one #ttYt{background:#262626}
+
 
 /* ---- the other pages (bkpages.css) */
 #stage.cat.ctd.blk.bkd :is(#slv,#slv.pan,#srch,#lset,#neW),#stage.cat.ctd.blk.bkd #cg .bkc,#stage.cat.ctd.blk.bkd #ctP.bkp,#stage.cat.ctd.blk.bkd #slv.pan #ctP.bkp{background:#262626}
