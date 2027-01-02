@@ -24,6 +24,7 @@ final class BlocksPic {
     /** one picture: its full size, a small copy to look at, the rows that are not black bars, and its biggest face in full-size pixels {x, y, height} or null */
     static final class Src {
         final byte[] d; final int w, h; final float[] f; final float std; final boolean clean; int top, bot, left, right; Bitmap small;
+        boolean whole;   // an album cover (Eclipse, no photo of the artist): as much of it as fits, not a close-up
         /** clean = a picture known to carry no lettering (TMDB without a language, a frame of the trailer); frame = a video frame, whose corners may carry a channel's logo */
         Src(byte[] d, boolean clean, boolean frame) {
             this.d = d; this.clean = clean;
@@ -68,10 +69,12 @@ final class BlocksPic {
     /** good enough to stop looking: a clean picture with a big face */
     static boolean enough(Src s) { return s.clean && s.size() >= 260; }
 
-    /** the black-and-white close-up of one picture */
-    static Bitmap make(Src s) {
+    /** the close-up of one picture: black and white, or (col, Blocks dark) in colour with the same darkening */
+    static Bitmap make(Src s) { return make(s, false); }
+    static Bitmap make(Src s, boolean col) {
         float k = s.std / s.h, ch, cx, cy, H0 = s.bot - s.top;                       // k: usual units per pixel
-        if (s.f != null) { ch = Math.min(Math.min(H0, (s.right - s.left) * .75f), Math.max(s.f[2] * 1.22f, 460 / k)); cx = s.f[0]; cy = s.f[1] + s.f[2] * .04f; }
+        if (s.whole) { ch = Math.min(H0, (s.right - s.left) * .75f); cx = (s.left + s.right) / 2f; cy = (s.top + s.bot) / 2f; }
+        else if (s.f != null) { ch = Math.min(Math.min(H0, (s.right - s.left) * .75f), Math.max(s.f[2] * 1.22f, 460 / k)); cx = s.f[0]; cy = s.f[1] + s.f[2] * .04f; }
         else { ch = Math.min(H0 * .8f, (s.right - s.left) * .75f); float[] q = busy(s.small); cx = q[0] * s.w; cy = q[1] * s.h + 80 / k; }
         float cw = ch * 4 / 3; int x0 = Math.round(Math.max(s.left, Math.min(cx - cw / 2, s.right - cw))), y0 = Math.round(Math.max(s.top, Math.min(cy - ch / 2, s.bot - ch)));
         Rect r = new Rect(x0, y0, Math.min(s.right, Math.round(x0 + cw)), Math.min(s.bot, Math.round(y0 + ch)));
@@ -86,7 +89,7 @@ final class BlocksPic {
         Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         new Canvas(out).drawBitmap(c, r, new Rect(0, 0, W, H), new Paint(Paint.FILTER_BITMAP_FLAG));
         if (c != s.small) c.recycle();
-        tone(out); return out;
+        tone(out, col); return out;
     }
 
     /** the biggest face {x, y, height} in full-size pixels; sc = full-size pixels per pixel of the small copy */
@@ -116,11 +119,13 @@ final class BlocksPic {
         }
         return sum == 0 ? new float[]{.5f, .4f} : new float[]{(float) (sx / sum / w), (float) (sy / sum / h)};
     }
+    private static int cl(float v) { return Math.max(0, Math.min(255, Math.round(v))); }
     private static int lum(int c) { return ((c >> 16 & 255) * 54 + (c >> 8 & 255) * 183 + (c & 255) * 19) >> 8; }
 
-    /** grey, stretched between its darkest 1% and brightest 0.7%, darkened toward an average of 0.27, at most 76% white, a little grain */
-    private static void tone(Bitmap b) {
-        int n = W * H; int[] p = new int[n]; b.getPixels(p, 0, W, 0, 0, W, H);
+    /** grey, stretched between its darkest 1% and brightest 0.7%, darkened toward an average of 0.27, at most 76% white, a little grain.
+     *  col: the same curve on the brightness only, so the colours stay (a little more saturated, as darkening dulls them) */
+    private static void tone(Bitmap b, boolean col) {
+        int n = W * H; int[] p = new int[n]; b.getPixels(p, 0, W, 0, 0, W, H); int[] rgb = col ? p.clone() : null;
         int[] hist = new int[256]; for (int i = 0; i < n; i++) { int v = lum(p[i]); p[i] = v; hist[v]++; }
         int lo = 0, hi = 255; for (int c = 0, i = 0; i < 256; i++) { c += hist[i]; if (c > n * .01) { lo = i; break; } }
         for (int c = 0, i = 255; i >= 0; i--) { c += hist[i]; if (c > n * .007) { hi = i; break; } }
@@ -132,6 +137,11 @@ final class BlocksPic {
         int seed = 12345;
         for (int i = 0; i < n; i++) {
             float v = lut[p[i]]; seed = seed * 1103515245 + 12345; if (v > .02f) v += gr[(seed >>> 16) & 4095];
+            if (col) {
+                int c = rgb[i]; float y = v * 255, k = y / Math.max(1, p[i]);
+                int R = cl(y + ((c >> 16 & 255) * k - y) * 1.15f), G = cl(y + ((c >> 8 & 255) * k - y) * 1.15f), B = cl(y + ((c & 255) * k - y) * 1.15f);
+                p[i] = 0xff000000 | R << 16 | G << 8 | B; continue;
+            }
             int g = Math.max(0, Math.min(255, Math.round(v * 255))); p[i] = 0xff000000 | g * 0x010101;
         }
         b.setPixels(p, 0, W, 0, 0, W, H);

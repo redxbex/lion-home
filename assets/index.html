@@ -1065,6 +1065,7 @@
 <link rel="stylesheet" href="blocks.css">
 <link rel="stylesheet" href="bkpages.css">
 <link rel="stylesheet" href="bknote.css">
+<link rel="stylesheet" href="bkdark.css">
 </head>
 <body>
 <div id="stage">
@@ -4012,6 +4013,7 @@ function lsSecDef(id){
   if (id === 'look') {
     const rows = lsLookRows();
     if (FLOW && !SLANT && apps.some(a => a.pkg === TOD)) rows.push({ t:'TOD look', s:'How the TOD screen shows the games', v:(TODLOOK === 'clash' ? 'Club clash' : 'Floodlights') + '  ›', act:() => setTodLook(TODLOOK === 'clash' ? '' : 'clash') });
+    if (BLK) rows.push({ t:'Blocks colours', s:'A light grey panel, or graphite blocks with the photos in colour', v:(bkDark() ? 'Dark' : 'Light') + '  ›', act:bkDarkToggle });
     if (CAT && !NITE && !BLK) rows.push({ t:'Catalogue colours', s:'A light gallery, or the same gallery with the lights down', v:(ctDark() ? 'Dark' : 'Light') + '  ›', act:ctDarkToggle });
     if (SLANT && !CAT && apps.some(a => YT_ALIAS.has(a.pkg))) rows.push({ t:'YouTube look', s:'How the TizenTube screen shows your videos', v:(slYtLook() === 'index' ? 'Contents page' : 'Film still') + '  ›',
       act:() => { A.setPref('ytLook', slYtLook() === 'index' ? '' : 'index'); if (SL.clip && items[h]) renderSlant(items[h]); } });

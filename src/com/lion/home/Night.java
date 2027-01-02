@@ -56,7 +56,7 @@ final class Night {
         List<String> urls = new ArrayList<>();
         if (club != null) for (int i = 0; i < club.length() && urls.isEmpty(); i++) { String p = clubPhoto(club.getJSONArray(i).optString(0), club.getJSONArray(i).optString(1), o.optInt("seed")); if (!p.isEmpty()) urls.add(p); }
         else for (int i = 0; u != null && i < u.length(); i++) if (!u.optString(i).isEmpty()) urls.add(u.optString(i));
-        if (o.optInt("bk") == 1) return blocks(o.optJSONArray("c"), o.optJSONArray("f"), urls, o.optString("po"), club == null ? null : u);
+        if (o.optInt("bk") == 1) return blocks(o.optJSONArray("c"), o.optJSONArray("f"), urls, o.optString("po"), club == null ? null : u, o.optInt("col") == 1, o.optInt("wh") == 1);
         for (String x : urls) {
             File f = file(x); if (f.exists()) { f.setLastModified(System.currentTimeMillis()); return Uri.fromFile(f).toString(); }
             try {
@@ -80,13 +80,13 @@ final class Night {
 
     /** the Blocks style (blocks.js): a black-and-white close-up of a face, saved as JPEG. Pictures are tried in order: c = clean ones (TMDB without lettering,
      *  the trailer's frames), then f (frames of the trailer or video, clean but for a logo in a corner), then u (the usual photo, which may carry the title), then po (the poster); it stops at a clean one with a big face (BlocksPic.pick). */
-    private String blocks(JSONArray c, JSONArray fr, List<String> urls, String po, JSONArray badges) throws Exception {
+    private String blocks(JSONArray c, JSONArray fr, List<String> urls, String po, JSONArray badges, boolean col, boolean whole) throws Exception {   // col: Blocks dark, the close-up in colour; whole: an album cover, not cut close
         List<String[]> l = new ArrayList<>();
         for (int i = 0; c != null && i < c.length(); i++) if (!c.optString(i).isEmpty()) l.add(new String[]{c.optString(i), "c"});
         for (int i = 0; fr != null && i < fr.length(); i++) if (!fr.optString(i).isEmpty()) l.add(new String[]{fr.optString(i), "f"});
         for (String x : urls) l.add(new String[]{x, ""});
         if (!po.isEmpty()) l.add(new String[]{po, ""});
-        StringBuilder key = new StringBuilder("bk2"); for (String[] x : l) key.append(' ').append(x[1]).append(x[0]);
+        StringBuilder key = new StringBuilder((col ? "bk2c" : "bk2") + (whole ? "w" : "")); for (String[] x : l) key.append(' ').append(x[1]).append(x[0]);
         File f = new File(dir(), file(key.toString()).getName().replace(".png", ".jpg"));
         if (f.exists()) { f.setLastModified(System.currentTimeMillis()); return Uri.fromFile(f).toString(); }
         long t0 = SystemClock.elapsedRealtime(); List<BlocksPic.Src> got = new ArrayList<>(); int tried = 0; java.util.Map<BlocksPic.Src, String> srcUrl = new java.util.IdentityHashMap<>();
@@ -103,7 +103,7 @@ final class Night {
                 long t2 = SystemClock.elapsedRealtime(); byte[] big = get(u.replace("/w780/", "/original/")); BlocksPic.Src o = new BlocksPic.Src(s, big);
                 if (o.w > s.w) { Log.i(TAG, "blocks original " + o.w + "x" + o.h + " " + big.length / 1024 + " KB in " + (SystemClock.elapsedRealtime() - t2) + " ms"); s = o; }
             } catch (Throwable e) { Log.w(TAG, "bk original " + e); }
-            b = BlocksPic.make(s);
+            s.whole = whole; b = BlocksPic.make(s, col);
         }
         for (BlocksPic.Src s : got) s.free();
         if (b == null && badges != null && badges.length() > 0) {

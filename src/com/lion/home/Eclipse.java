@@ -160,12 +160,12 @@ final class Eclipse {
 
     // ---------------------------------------------------------------- the artist's photo and the album
     private File dir() {   // (the older folders held photos with other fades)
-        File d = new File(ctx.getFilesDir(), "eclipse4");
-        if (d.mkdirs()) for (String old : new String[]{"eclipse", "eclipse2", "eclipse3"}) { File o = new File(ctx.getFilesDir(), old); File[] l = o.listFiles(); if (l != null) for (File f : l) f.delete(); o.delete(); }
+        File d = new File(ctx.getFilesDir(), "eclipse5");   // 5: the colour original kept beside the Night picture
+        if (d.mkdirs()) for (String old : new String[]{"eclipse", "eclipse2", "eclipse3", "eclipse4"}) { File o = new File(ctx.getFilesDir(), old); File[] l = o.listFiles(); if (l != null) for (File f : l) f.delete(); o.delete(); }
         return d;
     }
 
-    /** onEcInfo(cb, {img, year, n, kind, col, al}); img '' = no picture anywhere. */
+    /** onEcInfo(cb, {img, src, cov, year, n, kind, col, al}); img: the Night picture, src: the colour original (Blocks), cov: 1 = the album cover, no photo of the artist anywhere; img '' = no picture anywhere. */
     void info(String cbId, String title, String artist, String album) {
         net.execute(() -> {
             JSONObject o = null;
@@ -179,7 +179,7 @@ final class Eclipse {
         if (f.exists()) {
             JSONObject o = new JSONObject(new String(bytes(new FileInputStream(f)), "UTF-8"));
             String img = o.optString("img");
-            boolean ok = !img.isEmpty() && new File(Uri.parse(img).getPath()).exists();
+            boolean ok = !img.isEmpty() && new File(Uri.parse(img).getPath()).exists() && !o.optString("src").isEmpty() && new File(Uri.parse(o.optString("src")).getPath()).exists();
             if (System.currentTimeMillis() - f.lastModified() < (ok ? 90L : 1L) * 864e5) return o;   // a missing picture is looked for again the next day
         }
         JSONObject best = null; int top = 0;
@@ -214,7 +214,7 @@ final class Eclipse {
             JSONArray r = itunes("search?entity=musicArtist&limit=5&country=FR&term=" + enc(first(artist))).optJSONArray("results");
             for (int i = 0; r != null && i < r.length(); i++) if (norm(r.getJSONObject(i).optString("artistName")).equals(who)) { artId = r.getJSONObject(i).optString("artistId"); break; }
         }
-        o.put("img", photo(artId, first(artist), cover));
+        photo(o, artId, first(artist), cover);
         write(f, o.toString().getBytes("UTF-8"));
         return o;
     }
@@ -234,31 +234,61 @@ final class Eclipse {
         });
     }
 
-    private String photo(String artistId, String artist, String cover) {
-        File f = new File(dir(), "p" + (artistId.isEmpty() ? "x" + Integer.toHexString(norm(artist).hashCode()) : artistId) + ".png");
-        if (f.exists()) return Uri.fromFile(f).toString();
-        Bitmap b = null; boolean isCover = false;
+    /** The artist's photo, as big as it is found: Apple Music's own (its original, up to 3000 across), else Deezer's or TheAudioDB's, whichever is bigger;
+     *  only if nobody has a photo of the artist, the album cover (cov). Kept twice: the colour original, at most 2000 across (src, for Blocks, which cuts
+     *  its close-up from it), and the Night picture made from it (img). Apple answers an artist without a photo with an album's artwork: that is a cover too. */
+    private void photo(JSONObject out, String artistId, String artist, String cover) throws Exception {
+        String name = artistId.isEmpty() ? "x" + Integer.toHexString(norm(artist).hashCode()) : artistId;
+        File n = new File(dir(), "p" + name + ".png"), o = new File(dir(), "o" + name + ".jpg");
+        if (n.exists() && o.exists()) { out.put("img", Uri.fromFile(n).toString()).put("src", Uri.fromFile(o).toString()); return; }
+        byte[] best = null; int side = 0; String from = ""; String appleArt = "";
         if (!artistId.isEmpty()) try {
             String h = new String(get("https://music.apple.com/fr/artist/" + artistId), "UTF-8");
             Matcher m = Pattern.compile("property=\"og:image\" content=\"([^\"]+)\"").matcher(h);
-            if (m.find() && m.group(1).contains("/image/thumb/")) b = bitmap(m.group(1).replace("&amp;", "&").replaceAll("/[^/]*$", "/1200x1200bb.jpg"));
+            if (m.find() && m.group(1).contains("/image/thumb/")) {
+                String u = m.group(1).replace("&amp;", "&").replaceAll("/[^/]*$", "/3000x3000bb.jpg");   // the original, if it is smaller
+                if (u.matches(".*/image/thumb/Music\\d*/.*")) appleArt = u;                                 // an album's artwork, not the artist
+                else { byte[] d = get(u); int s = side(d); if (s > 0) { best = d; side = s; from = "apple"; } }
+            }
         } catch (Throwable t) { Log.w(TAG, "artist page " + t); }
-        if (b == null || b.getHeight() < 700) try {
+        if (side < 1400) try {   // Deezer: a photo only for artists with a following (the others get an album cover as their picture)
+            JSONArray a = new JSONObject(new String(get("https://api.deezer.com/search/artist?limit=3&q=" + enc(artist)), "UTF-8")).optJSONArray("data");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject x = a.getJSONObject(i); String md5 = x.optString("md5_image", x.optString("picture_xl").replaceAll(".*/artist/([0-9a-f]*)/.*", "$1"));
+                if (!norm(x.optString("name")).equals(norm(artist)) || x.optInt("nb_fan") < 20000 || !md5.matches("[0-9a-f]{32}")) continue;
+                byte[] d = get("https://cdn-images.dzcdn.net/images/artist/" + md5 + "/1900x1900-000000-90-0-0.jpg"); int s = side(d);
+                if (s > side) { best = d; side = s; from = "deezer"; } break;
+            }
+        } catch (Throwable t) { Log.w(TAG, "deezer " + t); }
+        if (side < 1000) try {   // TheAudioDB: wide photos (1280x720) chosen by people, and square ones
             JSONArray a = new JSONObject(new String(get("https://www.theaudiodb.com/api/v1/json/123/search.php?s=" + enc(artist)), "UTF-8")).optJSONArray("artists");
             JSONObject x = a == null || a.length() == 0 ? null : a.getJSONObject(0);
-            String u = x == null || !norm(x.optString("strArtist")).equals(norm(artist)) || x.isNull("strArtistFanart") ? "" : x.optString("strArtistFanart");
-            if (!u.isEmpty()) { Bitmap w = bitmap(u); if (w != null && (b == null || w.getHeight() > b.getHeight())) b = w; }
+            if (x != null && norm(x.optString("strArtist")).equals(norm(artist))) for (String k : new String[]{"strArtistFanart", "strArtistThumb"}) {
+                String u = x.isNull(k) ? "" : x.optString(k); if (u.isEmpty()) continue;
+                byte[] d = get(u); int s = side(d); if (s > side) { best = d; side = s; from = "audiodb"; }
+            }
         } catch (Throwable t) { Log.w(TAG, "audiodb " + t); }
-        if (b == null && !cover.isEmpty()) try { b = bitmap(cover.replaceAll("/[^/]*$", "/1200x1200bb.jpg")); isCover = true; } catch (Throwable t) { Log.w(TAG, "cover " + t); }
-        if (b == null) return "";
-        try {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            bake(b).compress(Bitmap.CompressFormat.PNG, 100, o);
-            if (isCover) f = new File(dir(), "c" + Integer.toHexString(cover.hashCode()) + ".png");   // never saved as "the artist"
-            write(f, o.toByteArray());
-            return Uri.fromFile(f).toString();
-        } catch (Throwable t) { Log.w(TAG, "bake", t); return ""; }
+        boolean isCover = false;
+        if (best == null) for (String u : new String[]{appleArt, cover.isEmpty() ? "" : cover.replaceAll("/[^/]*$", "/3000x3000bb.jpg")}) {
+            if (u.isEmpty()) continue;
+            try { byte[] d = get(u); int s = side(d); if (s > 0) { best = d; side = s; from = "cover"; isCover = true; break; } } catch (Throwable t) { Log.w(TAG, "cover " + t); }
+        }
+        if (best == null) { out.put("img", ""); return; }
+        if (isCover) { String c = Integer.toHexString((appleArt.isEmpty() ? cover : appleArt).hashCode()); n = new File(dir(), "c" + c + ".png"); o = new File(dir(), "d" + c + ".jpg"); }   // never saved as "the artist"
+        Bitmap b = BitmapFactory.decodeByteArray(best, 0, best.length); if (b == null) { out.put("img", ""); return; }
+        Log.i(TAG, "photo " + from + " " + b.getWidth() + "x" + b.getHeight() + " for " + artist);
+        if (Math.max(b.getWidth(), b.getHeight()) > 2000) {
+            float k = 2000f / Math.max(b.getWidth(), b.getHeight()); Bitmap c = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            b.recycle(); b = c;
+            ByteArrayOutputStream j = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 90, j); write(o, j.toByteArray());
+        } else write(o, best);
+        ByteArrayOutputStream p = new ByteArrayOutputStream(); Bitmap g = bake(b); b.recycle();
+        g.compress(Bitmap.CompressFormat.PNG, 100, p); g.recycle(); write(n, p.toByteArray());
+        out.put("img", Uri.fromFile(n).toString()).put("src", Uri.fromFile(o).toString());
+        if (isCover) out.put("cov", 1);
     }
+    /** the shorter side of a picture, without decoding it; 0 = not a picture */
+    private static int side(byte[] d) { BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(d, 0, d.length, o); return Math.max(0, Math.min(o.outWidth, o.outHeight)); }
 
     /** The photo as if one soft lamp lit the artist: full in the middle, falling off to black all around, with no straight edge and no bend in the curve. */
     private static float light(int x, int y) {

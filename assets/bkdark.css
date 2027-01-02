@@ -1,0 +1,86 @@
+/* Blocks dark (pref bkDark, class bkd on #stage; mockup mockups-v2/blocks/dark.css "A", chosen 2 Jan 2027: "a but all gray blocks no black blocks").
+   Only colours change. The grey panel turns graphite #1a1a1a; every block that was black or #141414 turns #262626 (two greys, so a panel and the block
+   beside it stay apart); the red stays; the close-ups come in colour (BlocksPic col). Every rule starts #stage.cat.ctd.blk.bkd to win over blocks.css and bkpages.css. */
+
+/* ---- every photo with words on it is dimmed as a whole (user, 2 Jan), not only under the words: measured on the TCL, white names reach about 5.5:1 (user, 2 Jan: "put more dim")
+   against the brightest tenth of the photo behind them, and the colour is kept rich (a little more contrast and saturation than a plain dim).
+   The close-ups BlocksPic makes are evened out already (mean 0.27), so .6; TMDB's own photos in a title's world come as they are, from very dark to twice as bright: each is measured (bktitle.js ttDim). */
+#stage.cat.ctd.blk.bkd #bk .ph img,#stage.cat.ctd.blk.bkd .bph img,#stage.cat.ctd.blk.bkd #bkS .bks-ph img:not(.ico),#stage.cat.ctd.blk.bkd #bkS .bks-sm .b img:not(.ico){filter:brightness(.6) contrast(1.08) saturate(1.2)}
+#stage.cat.ctd.blk.bkd #bkT .tp>img.f{filter:brightness(var(--tb,.52)) contrast(1.08) saturate(1.2)}   /* --tb: bktitle.js ttDim, .45 (a bright photo) to .78 (a dark one) */
+
+/* ---- Home (blocks.js, bktn.js, bknote.js) */
+#stage.cat.ctd.blk.bkd,#stage.cat.ctd.blk.bkd #bk,#stage.cat.ctd.blk.bkd #bk .ph,#stage.cat.ctd.blk.bkd #bkIn,#stage.cat.ctd.blk.bkd #bkLs{background:#262626}
+#stage.cat.ctd.blk.bkd #bkPn{background:#1a1a1a;color:#fff} #stage.cat.ctd.blk.bkd #bkPn .lg{filter:none}
+#stage.cat.ctd.blk.bkd #bkMn p{color:#5c5c5c} #stage.cat.ctd.blk.bkd #bkMn p.on{color:#fff} #stage.cat.ctd.blk.bkd #bkMn small{color:#5c5c5c} #stage.cat.ctd.blk.bkd #bkMn p.on small{color:#8d8d8d}
+#stage.cat.ctd.blk.bkd #bkHd span,#stage.cat.ctd.blk.bkd #bkTb{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #bk .ph u i{background:#3a3a3a}
+#stage.cat.ctd.blk.bkd #bkDk{background:#1a1a1a}
+#stage.cat.ctd.blk.bkd #bkNt .a p{color:#5c5c5c} #stage.cat.ctd.blk.bkd #bkNt .a p.on{color:#fff}
+#stage.cat.ctd.blk.bkd #bkNt :is(.ar,.s){color:#8a8a8a} #stage.cat.ctd.blk.bkd #bkNt .h{color:#6a6a6a} #stage.cat.ctd.blk.bkd #bkNt u{background:#fff}
+#stage.cat.ctd.blk.bkd #bkMn p[data-g="x"],#stage.cat.ctd.blk.bkd #bkMn p[data-g="x"] small{color:#ff4a26}
+#stage.cat.ctd.blk.bkd #bk.ls #bkLs div b{color:#6a6a6a} #stage.cat.ctd.blk.bkd #bk.ls #bkLs div span{color:#5e5e5e}
+#stage.cat.ctd.blk.bkd #bk.ls #bkLs div.on b{color:#fff} #stage.cat.ctd.blk.bkd #bk.ls #bkLs div.on span{color:#ffd9d2}
+#stage.cat.ctd.blk.bkd #bkPt small{color:#6a6a6a}
+
+/* ---- a title's world (bktitle.js) */
+#stage.cat.ctd.blk.bkd #bkT,#stage.cat.ctd.blk.bkd #bkT .fl,#stage.cat.ctd.blk.bkd #bkT .dp,#stage.cat.ctd.blk.bkd #bkT .k,#stage.cat.ctd.blk.bkd #bkT .k2,#stage.cat.ctd.blk.bkd #bkT .one,
+#stage.cat.ctd.blk.bkd #bkT .pt,#stage.cat.ctd.blk.bkd #bkT .pt .c,#stage.cat.ctd.blk.bkd #bkT .st,#stage.cat.ctd.blk.bkd #bkT .cr{background:#262626}
+#stage.cat.ctd.blk.bkd #bkT .g{background:#1a1a1a;color:#fff} #stage.cat.ctd.blk.bkd #bkT .bkl{filter:none}
+#stage.cat.ctd.blk.bkd #bkT .pt u{background:#303030;color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #bkT img.bw{filter:none} #stage.cat.ctd.blk.bkd #bkT .pt img{filter:none}
+#stage.cat.ctd.blk.bkd #bkT :is(.fc,.oa b,.cue b,.crumb b,.lab){color:#fff} #stage.cat.ctd.blk.bkd #bkT .k .lab,#stage.cat.ctd.blk.bkd #bkT .k2 .lab{color:#9a9a9a}
+#stage.cat.ctd.blk.bkd #bkT :is(.tf p.l,.fc.l,.sm,.oa em,.cue em,.crumb){color:#6a6a6a} #stage.cat.ctd.blk.bkd #bkT .hn{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #bkT .tx{color:#a8a8a8} #stage.cat.ctd.blk.bkd #bkT .k .tx,#stage.cat.ctd.blk.bkd #bkT .k2 .tx{color:#fff} #stage.cat.ctd.blk.bkd #bkT .tx.d{color:#8d8d8d}
+#stage.cat.ctd.blk.bkd #bkT .oa.f b{color:#fff} #stage.cat.ctd.blk.bkd #bkT .oa.f em{color:#ffd9d1}
+/* the season's squares: watched is the strong one, as on the light panel */
+#stage.cat.ctd.blk.bkd #bkT .sq i{background:#383838} #stage.cat.ctd.blk.bkd #bkT .sq i.w{background:#d8d8d8} #stage.cat.ctd.blk.bkd #bkT .sq i.n{background:#d02005}
+#stage.cat.ctd.blk.bkd #bkT .sq i.f{background:transparent;box-shadow:inset 0 0 0 3px #5a5a5a}
+#stage.cat.ctd.blk.bkd #bkT .cr b{color:#505050} #stage.cat.ctd.blk.bkd #bkT .cr em{color:#707070}
+/* the chosen one stays red */
+#stage.cat.ctd.blk.bkd #bkT :is(.pt.f .c,.st.f .c,.cr.f,.oa.f,.trb.on){background:#d02005} #stage.cat.ctd.blk.bkd #bkT .cr.f b{color:#fff} #stage.cat.ctd.blk.bkd #bkT .cr.f em{color:#ffd9d1}
+#stage.cat.ctd.blk.bkd #bkT .one .yl,#stage.cat.ctd.blk.bkd #bkT .one #ttYt{background:#262626}
+
+/* ---- the other pages (bkpages.css) */
+#stage.cat.ctd.blk.bkd :is(#slv,#slv.pan,#srch,#lset,#neW),#stage.cat.ctd.blk.bkd #cg .bkc,#stage.cat.ctd.blk.bkd #ctP.bkp,#stage.cat.ctd.blk.bkd #slv.pan #ctP.bkp{background:#262626}
+#stage.cat.ctd.blk.bkd .bph{background:#262626}
+#stage.cat.ctd.blk.bkd .bkl,#stage.cat.ctd.blk.bkd .bkl.w{filter:none}
+/* search */
+#stage.cat.ctd.blk.bkd #bkS .bks-pn,#stage.cat.ctd.blk.bkd #bkS .bks-sm .b.g{background:#1a1a1a;color:#fff}
+#stage.cat.ctd.blk.bkd #srch .sr-q{color:#fff} #stage.cat.ctd.blk.bkd #srch .sr-q .ph{color:#5c5c5c}
+#stage.cat.ctd.blk.bkd #srch .sr-k{color:#8d8d8d} #stage.cat.ctd.blk.bkd #srch .sr-k.a{color:#6a6a6a} #stage.cat.ctd.blk.bkd #srch .sr-k.on{color:#fff}
+#stage.cat.ctd.blk.bkd #bkS .bks-h{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #bkS :is(.bks-ph,.bks-ph.ic,.bks-in,.bks-sm .b,.bks-sm .b.ic){background:#262626}
+#stage.cat.ctd.blk.bkd #bkS .bks-sm .b img.ico{filter:none}
+/* Ask Lion */
+#stage.cat.ctd.blk.bkd #cg :is(.bkc-in,.bkc-bt,.bkc-r .bt div){background:#262626} #stage.cat.ctd.blk.bkd #cg .bkc-r .bt div.on{background:#d02005}
+#stage.cat.ctd.blk.bkd #cg .bkc-ask,#stage.cat.ctd.blk.bkd #cg .bkc[data-m=recap] .bkc-pn{background:#1a1a1a;color:#fff}
+#stage.cat.ctd.blk.bkd #cg .bkc-ask small,#stage.cat.ctd.blk.bkd #cg .bkc[data-m=recap] .bkc-pn .k{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #cg .bkc[data-m=recap] .bkc-pn .st{color:#a8a8a8}
+#stage.cat.ctd.blk.bkd #cg .bkc-r .q.ph,#stage.cat.ctd.blk.bkd #cg .bkc-r .steps .tip{color:#707070}
+/* the table and the line-ups */
+#stage.cat.ctd.blk.bkd #ctP .bkp-pn,#stage.cat.ctd.blk.bkd #ctP .bkl-s.h{background:#1a1a1a;color:#fff}
+#stage.cat.ctd.blk.bkd #ctP .bkp-pn .sub,#stage.cat.ctd.blk.bkd #ctP .bkl-s .sub{color:#6a6a6a} #stage.cat.ctd.blk.bkd #ctP .bkp-pn .sum span{color:#a8a8a8}
+#stage.cat.ctd.blk.bkd #ctP :is(.bkp-ph,.bkp-in,.bkl-s.a){background:#262626}
+#stage.cat.ctd.blk.bkd #ctP.bkp .bkp-lst .r.f{background:#3a3a3a;color:#fff} #stage.cat.ctd.blk.bkd #ctP.bkp .bkp-lst .r.f :is(i,em){color:#a8a8a8}
+#stage.cat.ctd.blk.bkd #ctP.bkp .bkp-lst :is(.hd,.zn,.gap){color:#707070}
+#stage.cat.ctd.blk.bkd #ctP .bkl-s.a .xi i{color:#707070}
+/* the welcome card */
+#stage.cat.ctd.blk.bkd #bkW .bkw-pn{background:#1a1a1a;color:#fff} #stage.cat.ctd.blk.bkd #bkW .bkw-pn .sub{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #bkW .bkw-pn .tm{background:#fff} #stage.cat.ctd.blk.bkd #bkW .eps i{background:#383838} #stage.cat.ctd.blk.bkd #bkW .eps i.w{background:#d02005}
+#stage.cat.ctd.blk.bkd #bkW :is(.b0,.bkw-in){background:#262626} #stage.cat.ctd.blk.bkd #bkW .bkw-b.on{background:#d02005}
+/* Settings */
+#stage.cat.ctd.blk.bkd #lset .ls-rail{background:#1a1a1a;color:#fff} #stage.cat.ctd.blk.bkd #lset .ls-rail > img{filter:none}
+#stage.cat.ctd.blk.bkd #lset .ls-rail h4{color:#fff} #stage.cat.ctd.blk.bkd #lset .ls-rail h4 small{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd #lset .ls-ri{color:#5c5c5c} #stage.cat.ctd.blk.bkd #lset .ls-ri.done{color:#444} #stage.cat.ctd.blk.bkd #lset :is(.ls-ri.on,.ls-ri.f,.ls-ri.now){color:#fff}
+#stage.cat.ctd.blk.bkd #lset :is(.ls-chip,.ls-b div,.ls-side,.ls-st,.ls-dr,.ls-a.sel){background:#1a1a1a} #stage.cat.ctd.blk.bkd #lset .ls-a{background:#262626}
+#stage.cat.ctd.blk.bkd #lset .ls-b div.on,#stage.cat.ctd.blk.bkd #lset .ls-st.now,#stage.cat.ctd.blk.bkd #lset .ls-a.f{background:#d02005}
+#stage.cat.ctd.blk.bkd #lset .ls-tg{background:#3a3a3a} #stage.cat.ctd.blk.bkd #lset .ls-tg.y{background:#d02005} #stage.cat.ctd.blk.bkd #lset .ls-row.f .ls-tg{background:#7e1505} #stage.cat.ctd.blk.bkd #lset .ls-row.f .ls-tg.y{background:#262626}
+#stage.cat.ctd.blk.bkd #lset .ls-dr .s{box-shadow:inset -1px 0 0 #333}
+/* menus, the dock picker, the setup card */
+#stage.cat.ctd.blk.bkd .setup .card{background:#1a1a1a;color:#fff;--mut:#a8a8a8;--fg:#fff} #stage.cat.ctd.blk.bkd .setup .card > img{filter:none}
+#stage.cat.ctd.blk.bkd .setup h2{color:#fff} #stage.cat.ctd.blk.bkd .setup .sub{color:#a8a8a8} #stage.cat.ctd.blk.bkd .setup .note,#stage.cat.ctd.blk.bkd .setup li small{color:#6a6a6a}
+#stage.cat.ctd.blk.bkd .setup .sb{background:#303030} #stage.cat.ctd.blk.bkd .setup .sb.on{background:#d02005}
+#stage.cat.ctd.blk.bkd .setup li{color:#a8a8a8} #stage.cat.ctd.blk.bkd .setup li.now{color:#fff}
+#stage.cat.ctd.blk.bkd .setup li .dot{background:#383838;color:#fff} #stage.cat.ctd.blk.bkd .setup li.done .dot{background:#d8d8d8;color:#1a1a1a} #stage.cat.ctd.blk.bkd .setup li.now .dot{background:#d02005;color:#fff}
+#stage.cat.ctd.blk.bkd .pk{background:#262626} #stage.cat.ctd.blk.bkd .pk .ic{background:#1a1a1a} #stage.cat.ctd.blk.bkd .pk.sel{background:#3a3a3a} #stage.cat.ctd.blk.bkd .pk.on{background:#d02005}
+#stage.cat.ctd.blk.bkd .toast.tf.moon{background:#262626}

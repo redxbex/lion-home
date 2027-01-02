@@ -141,9 +141,25 @@ function ttDraw(){
   if (ty.on) ttYtDraw();
 }
 // pictures fade in once they have loaded; a YouTube picture that is only a placeholder takes the smaller one
+// Blocks dark: a photo with words on it is dimmed as a whole (bkdark.css, --tb), by how bright it is: a light one more, a dark one less, so the words read
+// and no photo goes murky. The brightness comes from a small copy asked for on its own (CORS), so a picture from a host without CORS still shows, at .52.
+const ttLum = {};   // address -> mean brightness 0..1, -1 (could not be read), or the pictures waiting for it
+const ttTb = m => Math.max(.45, Math.min(.78, Math.pow(.18 / Math.max(.05, m), .7))).toFixed(2);   // .18: the mean Home's close-ups show at
+function ttDim(im){
+  const u = im.src, put = x => { const m = ttLum[u]; if (m >= 0 && x.src === u) x.style.setProperty('--tb', ttTb(m)); };
+  const k = ttLum[u]; if (typeof k === 'number') { put(im); return; } if (k) { k.push(im); return; }
+  const w = ttLum[u] = [im], p = new Image(); p.crossOrigin = 'anonymous';
+  p.onload = () => { try {
+    const c = document.createElement('canvas'); c.width = 48; c.height = 27; const x = c.getContext('2d'); x.drawImage(p, 0, 0, 48, 27);
+    const d = x.getImageData(0, 0, 48, 27).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
+    ttLum[u] = t / (d.length / 4) / 255;
+  } catch(e) { ttLum[u] = -1; } w.forEach(put); };
+  p.onerror = () => { ttLum[u] = -1; };   // a host without CORS: the picture stays at .52
+  p.src = u.replace(/(image\.tmdb\.org\/t\/p\/)[^/]+\//, '$1w300/').replace(/\/(maxres|hq)default\.jpg$/, '/mqdefault.jpg');
+}
 function ttImgs(root){
   root.querySelectorAll('img').forEach(im => {
-    const on = () => { if (/\/maxresdefault\.jpg$/.test(im.src) && im.naturalWidth <= 120) { im.src = im.src.replace('maxresdefault', 'hqdefault'); im.classList.add('hq'); return; } im.classList.add('ld'); };   // hq: 4:3 with bars, scaled past them
+    const on = () => { if (/\/maxresdefault\.jpg$/.test(im.src) && im.naturalWidth <= 120) { im.src = im.src.replace('maxresdefault', 'hqdefault'); im.classList.add('hq'); return; } im.classList.add('ld'); if (im.classList.contains('f')) ttDim(im); };   // hq: 4:3 with bars, scaled past them
     im.addEventListener('load', on); if (im.complete && im.naturalWidth) on();   // the listener stays: a swapped picture fades in too
   });
 }
@@ -227,7 +243,7 @@ const TT_F = {
     return ttGp(`<div class="sm">${ttE(it.name)} · Videos</div><div class="sqw" style="top:206px"><div class="sq">${L.map((x, n) => `<i class="${n === i ? 'n' : ''}"></i>`).join('')}</div></div>
       <div class="h1" style="left:46px;top:${y0}px;font-size:${vf}px;line-height:.98">${VL.l.map(x => `<bdi>${ttE(x)}</bdi>`).join('<br>')}</div>
       <div class="fc" style="top:${y1}px">Video ${i + 1} of ${L.length}${v.ty && v.ty !== v.n ? ' · ' + ttE(v.ty) : ''}</div>${v.t ? `<div class="fc l" style="top:${y1 + 42}px">${ttE(ttDay(Date.parse(v.t)))}</div>` : ''}
-      <div class="hn" style="top:660px">Left and right: videos<br>Back stops one that plays</div>${ttRowsH(R, r, 1080 - 118 - R.length * TT_RH)}`)
+      <div class="hn" style="top:${1080 - 118 - R.length * TT_RH - 96}px">Left and right: videos<br>Back stops one that plays</div>${ttRowsH(R, r, 1080 - 118 - R.length * TT_RH)}`)
       + `<div class="tp one">${ttImg((tt.d.bk || []).length ? artUrl(tt.d.bk[i % tt.d.bk.length], 'original') : `https://i.ytimg.com/vi/${encodeURIComponent(v.k)}/maxresdefault.jpg`, 'f bw', 'object-position:50% 40%')}<i class="shd b"></i>${ttDoor(j)}</div>`;
   },
   rev(j){

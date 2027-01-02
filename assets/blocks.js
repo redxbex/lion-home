@@ -70,7 +70,7 @@ function bkEcVm(i){
   if (!ec.far) b.push(['Artists', go('Artists', 1)], ['Playlists', go('Playlists', 2)]);
   if (b[0] !== open && b.length < 5) b.push(open);
   const al = ecName(x.al || (v && v.al) || '');
-  return { ti:x.ar || x.t, ac:bkBtn(b[0]), ac2:x.t, ds:bkJoin(al, v && v.year), l:v && v.kind || '', r:`${i + 1} of ${L.length}`, btns:b, img:v ? v.img || '' : undefined, i, n:L.length, ec:e };
+  return { ti:x.ar || x.t, ac:bkBtn(b[0]), ac2:x.t, ds:bkJoin(al, v && v.year), l:v && v.kind || '', r:`${i + 1} of ${L.length}`, btns:b, img:v ? v.img || '' : undefined, src:v && v.src, cov:v && v.cov, i, n:L.length, ec:e };
 }
 
 // ---- the name: one to three lines, as large as it goes in its place (at most 210 px, 470 high), its last line on the given bottom
@@ -117,7 +117,7 @@ function bkShow(jump){
   if (bk.k.tt !== here + v.ti) { bk.k.tt = here + v.ti; clearTimeout(bk.tm); if (moved && bk.step) { T.style.opacity = 0; bk.tm = setTimeout(set, 520); } else set(); }
   if (EC && ec.list) bkEcList(ec.list);
   bkPics(v, w); bkMenu(); bkFocus();
-  clearTimeout(bk.pre); bk.pre = setTimeout(() => { if (!BLK || EC) return; const N = bkList(); for (const j of [i + 2, i - 1, i + 3]) { const k = (j + N) % N, x = N > 2 && bkVm(k), sp = x && bkSpecOf(x); if (sp) Promise.resolve(sp).then(y => { if (y && BLK) ntGet(y, false); }); } }, 700);
+  clearTimeout(bk.pre); bk.pre = setTimeout(() => { if (!BLK || EC) return; const N = bkList(); for (const j of [i + 2, i - 1, i + 3]) { const k = (j + N) % N, x = N > 2 && bkVm(k), sp = x && bkSpecOf(x); if (sp) Promise.resolve(sp).then(y => { if (y && BLK) ntGet(bkCol(y), false); }); } }, 700);
 }
 const bkW = (t, wt) => { bkCx.font = `${wt} 100px BkHost,Cairo,sans-serif`; return (bkCx.measureText(t).width - 4 * t.length) / 100; };
 // the blocks into this title's layout; step = one title on: the two pictures swap parts, the small one grows into the big one
@@ -135,12 +135,18 @@ function bkPics(v, w){
 // the pictures to try, best first. c = clean: TMDB's pictures without lettering (with a TMDB key) and the trailer's own frames; then the usual photo and poster,
 // which often have the title printed on them (BlocksPic.java takes those only for a face, or when there is nothing else)
 const bkSp = {};
+// Blocks dark (pref bkDark = '1', mockups-v2/blocks/dark.css "A"): graphite blocks instead of the grey panel and the black ones, the close-ups in colour.
+// Only colours change (class bkd on #stage, bkdark.css); the colour close-ups are their own pictures (col:1, BlocksPic), so both stay cached.
+const bkDark = () => { try { return A.getPref('bkDark') === '1'; } catch(e) { return false; } };
+const bkCol = sp => sp && bkDark() ? { ...sp, col:1 } : sp;
+function bkDarkToggle(){ try { A.setPref('bkDark', bkDark() ? '' : '1'); } catch(e) {} ctTheme(); if (BLK && $('bk')) { bk.at = ''; bkShow(true); } }
 const bkBig = u => String(u || '').replace(/\/(background|poster)\/(small|medium)\//, '/$1/big/').replace(/(image\.tmdb\.org\/t\/p\/)w\d+\//, '$1original/');
 function bkClean(it){   // TMDB's pictures without lettering (art.js asks once for every style), in the 780 copy: the TV cuts the close-up from the original
   return artGet(it).then(j => !j || j.none ? [] : [...(j.b || []).slice(0, 3).map(x => artUrl(x[0], 'w780')), ...(j.pn ? [artUrl(j.pn, 'w780')] : [])]);
 }
+const bkEcSp = v => ({ u:[v.src || v.img], bk:1, ...(v.cov ? { wh:1 } : {}) });   // Eclipse: the colour original (Eclipse.java photo), a cover shown whole
 function bkSpecOf(v){   // a spec, or a promise of one the first time a title is seen
-  if (!v) return null; if (v.img !== undefined) return v.img ? { u:[v.img], bk:1 } : null;
+  if (!v) return null; if (v.img !== undefined) return v.img ? bkEcSp(v) : null;
   const it = v.it; if (!it) return v.pic ? { ...v.pic, bk:1 } : null;
   const id = it.imdb || it.name; if (bkSp[id]) return bkSp[id];
   const tr = /^[\w-]{11}$/.test(it.trailer || '') ? [2, 1, 3].map(n => `https://i.ytimg.com/vi/${it.trailer}/maxres${n}.jpg`) : [];
@@ -153,6 +159,7 @@ function bkPic(el, v, big){
   el.tk = null; bkPicGo(el, v, sp, big);
 }
 function bkPicGo(el, v, sp, big){
+  sp = bkCol(sp);
   const im = el.firstChild, k = sp ? JSON.stringify(sp) : '', ic = !sp && v && v.icon && ecMono[v.icon];
   bkIc(el, ic ? v.icon : '');
   if (v && !sp && v.icon && !ecMono[v.icon]) ecIcons().then(() => { if (BLK && ecMono[v.icon]) bkShow(); });
@@ -190,7 +197,7 @@ function bkLsVm(v){   // a music list open: the red block plays (or opens) the r
   if (!EC || !ec.list) return v;
   const l = ec.list, r = l.rows[l.i]; if (!r) return v;
   const o = { ...v, ac:r.x ? 'Play' : 'Open', ac2:r.t, ds:r.s || '', l:l.title, r:`${l.i + 1} of ${l.rows.length}`, btns:v.btns.slice(0, 1) };
-  if (r.x) { const q = ecInfo(r.x); if (q.v) { if (q.v.img) o.img = q.v.img; } else q.p.then(w => { if (w && BLK && EC && ec.list === l) bkShow(); }); }
+  if (r.x) { const q = ecInfo(r.x); if (q.v) { if (q.v.img) { o.img = q.v.img; o.src = q.v.src; o.cov = q.v.cov; } } else q.p.then(w => { if (w && BLK && EC && ec.list === l) bkShow(); }); }
   return o;
 }
 setInterval(() => { if (BLK && $('bk')) { const d = new Date(); bkPut('bkClk', pad(d.getHours()) + ':' + pad(d.getMinutes())); if (EC && !ec.list && bk.v && bk.v.ec && bk.v.ec.now) { const p = Math.min(ecPos(), ec.dur || 1e12); $('bkIn').children[3].textContent = ecMm(p) + (ec.dur ? ' of ' + ecMm(ec.dur) : ''); } } }, 1000);
@@ -202,7 +209,7 @@ setInterval(() => { if (BLK && $('bk')) { const d = new Date(); bkPut('bkClk', p
 { const F = slFrSet; slFrSet = function(id){ if (BLK) { if (SL.clip && items[h] && slVid(items[h]) === id) bkShow(); } else F(id); }; }
 { const H = ntHome; ntHome = function(){ if (!BLK) return H(); nt.land = true; nt.res = false; if (EC || MD || TD || items.length) bkShow(); }; }
 { const S = ecShow; ecShow = function(){ if (!BLK) return S(); if (!EC) return; bkShow();
-    clearTimeout(ec.pre); ec.pre = setTimeout(() => { if (!EC || ec.list) return; for (const j of [ec.i + 1, ec.i - 1, ec.i + 2]) { const g = ecList()[j]; if (g) ecInfo(g.songs[g.s]).p.then(v => { if (v && v.img && BLK) ntGet({ u:[v.img], bk:1 }, false); }); } }, 600); }; }
+    clearTimeout(ec.pre); ec.pre = setTimeout(() => { if (!EC || ec.list) return; for (const j of [ec.i + 1, ec.i - 1, ec.i + 2]) { const g = ecList()[j]; if (g) ecInfo(g.songs[g.s]).p.then(v => { if (v && v.img && BLK) ntGet(bkCol(bkEcSp(v)), false); }); } }, 600); }; }
 { const S = ecSong; ecSong = function(){ if (!BLK) return S(); if (!EC || !bk.v) return; const s = ecOn(); if (bk.st !== s) { bk.st = s; bkShow(); } }; }
 { const P = ecPhotoOf; ecPhotoOf = function(...a){ if (BLK) bkShow(); else P(...a); }; }
 { const M = ecLsMove; ecLsMove = function(){ if (BLK) bkShow(); else M(); }; }
